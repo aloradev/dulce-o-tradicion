@@ -20,7 +20,8 @@ La compilación de TypeScript y Vite pasó. El contraste calculado para el texto
 
 | Pantalla | Revisado en código | Pendiente en navegador |
 | --- | --- | --- |
-| Inicio de sesión | Etiquetas, autocompletado, control para mostrar contraseña, mensajes de error y foco al cambiar de sesión. | Teclado y lector de pantalla durante autenticación, error y salida. |
+| Inicio de sesión | Etiquetas, autocompletado, control para mostrar contraseña, mensajes de error y foco al cambiar de sesión. El cierre confirmado limpia los campos y avisa a las demás pestañas del mismo origen. | Autenticación, error y salida con teclado y lector de pantalla. Abrir dos pestañas con una cuenta de prueba, cerrar sesión en una y comprobar que ambas regresan al acceso sin datos de la cuenta anterior. |
 | Mi cuenta y cambio de contraseña | Instrucciones vinculadas al campo, foco al abrir y cerrar el formulario, aviso de éxito. | Sesión real, recuperación de errores, lectura de estados y zoom. |
 | Clientes y hoteles | Búsqueda etiquetada, estados del listado, campo obligatorio visible, foco al abrir y cerrar alta o edición. | Búsqueda, paginación y guardado con datos de prueba, teclado y lector de pantalla. |
 | Accesos del equipo | Navegación de secciones, selección de rol, reglas de contraseña y aviso de creación. | Alta desde Administración, permisos con otro rol, teclado y lector de pantalla. |
+| Proveedores | Comparte los controles de búsqueda, paginación, formulario, foco y mensajes del directorio de clientes. | Alta, búsqueda, edición y desactivación con el rol Compras. Revisar teclado, lector de pantalla y redistribución en móvil. |

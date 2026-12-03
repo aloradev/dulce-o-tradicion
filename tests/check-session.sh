@@ -29,6 +29,7 @@ csrf() { "${http[@]}" --fail "$base/api/auth/csrf" | jq -er .token; }
 payload=$(jq -nc '{userName:env.DevAdmin__UserName,password:env.DevAdmin__Password}')
 test "$(status "$base/api/auth/me")" = 401
 test "$(status "$base/api/customers")" = 401
+test "$(status "$base/api/suppliers")" = 401
 test "$(status "$base/api/staff")" = 401
 test "$(status --json "$payload" "$base/api/auth/login")" = 400
 token=$(csrf)
@@ -50,6 +51,9 @@ staff_payload=$(jq -c '.role = "Assistant"' <<< "$assistant_payload")
 test "$(status --json "$staff_payload" "$base/api/staff")" = 400
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 201
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 409
+purchasing_login=$(jq -c '.userName = "ci-purchasing"' <<< "$payload")
+purchasing_staff=$(jq -c '.role = "Purchasing"' <<< "$purchasing_login")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchasing_staff" "$base/api/staff")" = 201
 "${http[@]}" --fail "$base/api/staff" | jq -e 'any(.userName == "ci-assistant" and .role == "Assistant" and (keys | sort) == ["id","role","userName"])'
 test "$(status -X POST "$base/api/auth/logout")" = 400
 token=$(csrf)
@@ -58,6 +62,7 @@ test "$(status "$base/api/auth/me")" = 401
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204
 test "$(status "$base/api/customers")" = 403
+test "$(status "$base/api/suppliers")" = 403
 test "$(status "$base/api/staff")" = 403
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 403
@@ -71,3 +76,16 @@ token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 401
 assistant_payload=$(jq -c --arg new "$new_password" '.password = $new' <<< "$assistant_payload")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204
+token=$(csrf)
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchasing_login" "$base/api/auth/login")" = 204
+test "$(status "$base/api/customers")" = 403
+token=$(csrf)
+supplier='{"legalName":"Proveedor de prueba","tradeName":"Suministros Costa","active":true}'
+test "$(status --json "$supplier" "$base/api/suppliers")" = 400
+saved=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" --json "$supplier" "$base/api/suppliers")
+supplier_id=$(jq -er .id <<< "$saved")
+"${http[@]}" --fail "$base/api/suppliers?search=costa" | jq -e '.items | any(.tradeName == "Suministros Costa")'
+updated=$(jq -c '.active = false' <<< "$saved")
+"${http[@]}" --fail -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/suppliers/$supplier_id" | jq -e '.active == false'

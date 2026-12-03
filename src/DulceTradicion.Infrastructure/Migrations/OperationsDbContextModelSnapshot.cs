@@ -109,6 +109,53 @@ namespace DulceTradicion.Infrastructure.Migrations
 
                     b.ToTable("staff_accounts", "dulce");
                 });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.Supplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("CreditDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<string>("TradeName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LegalName", "Id");
+
+                    b.ToTable("suppliers", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_suppliers_credit_days", "\"CreditDays\" BETWEEN 0 AND 365");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

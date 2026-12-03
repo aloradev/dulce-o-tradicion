@@ -7,6 +7,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<StaffAccount> StaffAccounts => Set<StaffAccount>();
     public DbSet<Customer> Customers => Set<Customer>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("dulce");
@@ -28,5 +30,16 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         customer.Property(x => x.Address).HasMaxLength(400);
         customer.Property(x => x.Version).IsConcurrencyToken();
         customer.HasIndex(x => new { x.LegalName, x.Id });
+
+        var supplier = modelBuilder.Entity<Supplier>();
+        supplier.ToTable("suppliers", table => table.HasCheckConstraint(
+            "CK_suppliers_credit_days", "\"CreditDays\" BETWEEN 0 AND 365"));
+        supplier.Property(x => x.LegalName).HasMaxLength(200);
+        supplier.Property(x => x.TradeName).HasMaxLength(200);
+        supplier.Property(x => x.TaxId).HasMaxLength(13);
+        supplier.Property(x => x.Contact).HasMaxLength(200);
+        supplier.Property(x => x.Address).HasMaxLength(400);
+        supplier.Property(x => x.Version).IsConcurrencyToken();
+        supplier.HasIndex(x => new { x.LegalName, x.Id });
     }
 }

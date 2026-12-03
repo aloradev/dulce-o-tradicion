@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { changeSession, readSession, type Session } from './session'
-import { Customers } from './Customers'
+import { BusinessDirectory } from './BusinessDirectory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
+  { id: 'suppliers', label: 'Proveedores' },
   { id: 'staff', label: 'Accesos del equipo' },
   { id: 'account', label: 'Mi cuenta' },
 ]
@@ -29,11 +30,33 @@ function App() {
   const [password, setPassword] = useState('')
   const [signedOut, setSignedOut] = useState(false)
   const main = useRef<HTMLElement>(null)
+  const sessionChannel = useRef<BroadcastChannel | null>(null)
+  const sessionVersion = useRef(0)
+
+  const clearSession = useCallback(() => {
+    sessionVersion.current++
+    setUserName('')
+    setPassword('')
+    setVisible(false)
+    setSignedOut(true)
+    setSection('customers')
+    setError('')
+    setSession(null)
+    requestAnimationFrame(() => main.current?.focus())
+  }, [])
 
   const refresh = useCallback(async () => {
+    const version = ++sessionVersion.current
     setError('')
-    try { setSession(await readSession()) }
-    catch { setSession(undefined); setError('No se pudo consultar la sesión. Revisa tu conexión.') }
+    try {
+      const current = await readSession()
+      if (version !== sessionVersion.current) return
+      setSession(current)
+    } catch {
+      if (version !== sessionVersion.current) return
+      setSession(undefined)
+      setError('No se pudo consultar la sesión. Revisa tu conexión.')
+    }
   }, [])
 
   useEffect(() => {
@@ -45,23 +68,40 @@ function App() {
     return () => window.removeEventListener('pageshow', restore)
   }, [refresh])
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel('dulce-admin-session')
+    sessionChannel.current = channel
+    channel.onmessage = event => {
+      if (event.data === 'signed-out') clearSession()
+    }
+    return () => {
+      sessionChannel.current = null
+      channel.close()
+    }
+  }, [clearSession])
+
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     setBusy(true)
     setSignedOut(false)
     setError('')
+    const version = ++sessionVersion.current
     try {
       await changeSession('login', { userName: userName.trim(), password })
       const current = await readSession()
+      if (version !== sessionVersion.current) return
       if (!current) throw new Error('No se pudo conservar la sesión. Abre el panel mediante HTTPS.')
       setUserName('')
       setPassword('')
       setVisible(false)
-      setSection(current.roles.includes('Admin') ? 'customers' : 'account')
+      setSection(current.roles.includes('Admin') ? 'customers' :
+        current.roles.includes('Purchasing') ? 'suppliers' : 'account')
       setSession(current)
       requestAnimationFrame(() => main.current?.focus())
     } catch (cause) {
+      if (version !== sessionVersion.current) return
       setError(cause instanceof TypeError ? 'No hay conexión con el servidor.' :
         cause instanceof Error ? cause.message : 'Intenta de nuevo.')
     } finally { setBusy(false) }
@@ -73,14 +113,8 @@ function App() {
     setError('')
     try {
       await changeSession('logout')
-      if (await readSession()) throw new Error('La sesión sigue activa. Intenta cerrarla otra vez.')
-      setUserName('')
-      setPassword('')
-      setVisible(false)
-      setSignedOut(true)
-      setSection('customers')
-      setSession(null)
-      requestAnimationFrame(() => main.current?.focus())
+      clearSession()
+      sessionChannel.current?.postMessage('signed-out')
     } catch (cause) {
       setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message :
         'No se pudo confirmar el cierre de sesión. Revisa tu conexión e intenta de nuevo.')
@@ -88,7 +122,11 @@ function App() {
   }
 
   const administrator = session?.roles.includes('Admin')
-  const activeSection = administrator ? section : 'account'
+  const purchasing = session?.roles.includes('Purchasing')
+  const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' ||
+    (purchasing && item.id === 'suppliers'))
+  const activeSection = allowedNavigation.some(item => item.id === section) ? section :
+    purchasing ? 'suppliers' : 'account'
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
 
   return <>
@@ -97,7 +135,7 @@ function App() {
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Secciones del panel">
-          {navigation.filter(item => administrator || item.id === 'account').map(item =>
+          {allowedNavigation.map(item =>
             <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined}
               onClick={() => {
                 setSection(item.id)
@@ -115,7 +153,8 @@ function App() {
         </header>
         <main id="main-content" ref={main} tabIndex={-1} className="workspace-content">
           {error && <p role="alert">{error}</p>}
-          {activeSection === 'customers' && <Customers onExpired={refresh} />}
+          {(activeSection === 'customers' || activeSection === 'suppliers') &&
+            <BusinessDirectory key={activeSection} kind={activeSection} onExpired={refresh} />}
           {activeSection === 'staff' && <StaffAccess />}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
