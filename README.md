@@ -41,7 +41,21 @@ To apply the reviewed migration to your configured development database, run:
 dotnet ef database update --project src/DulceTradicion.Infrastructure --startup-project apps/api -- --environment Development
 ~~~
 
-The first migration establishes the `dulce` schema. The API never applies migrations on startup. Clients and Identity tables follow in their respective slices.
+The first migration establishes the `dulce` schema. The StaffAccounts migration adds the internal user table. The API never applies migrations on startup.
+
+## Staff access in development
+
+Apply the migrations above to the development database. In Visual Studio, open Manage User Secrets for the API and add `DevAdmin:UserName` and `DevAdmin:Password` alongside the connection setting. Use a unique password with at least 12 characters including uppercase, lowercase, digit and punctuation. From the solution root run:
+
+~~~sh
+dotnet run --project apps/api --launch-profile DulceTradicion.Api -- --create-dev-admin
+~~~
+
+This explicit command exits after setup. Repeating it preserves the existing administrator's password. Remove the bootstrap password from user secrets afterward. Start the API normally and use the HTTPS address for cookies.
+
+If a restricted development account cannot write the default ASP.NET key ring, set `DevelopmentKeyDirectory` to a private writable directory outside the repository. Restrict directory access to that account because this override persists key files without an encryptor. Normal installations can use the framework default.
+
+The panel should call `GET /api/auth/csrf`, keep the returned token in memory, and send it in `X-CSRF-TOKEN` with a JSON `POST /api/auth/login` containing `userName` and `password`. After login, `GET /api/auth/me` returns the account and role. Obtain a fresh CSRF token before `POST /api/auth/logout`. Login and logout return 204 on success. The browser must retain cookies across these requests.
 
 ## Backend verification
 
