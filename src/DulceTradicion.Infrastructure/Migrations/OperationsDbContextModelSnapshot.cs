@@ -134,6 +134,37 @@ namespace DulceTradicion.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PurchaseLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReceiptId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ReceiptId", "PurchaseLineId")
+                        .IsUnique();
+
+                    b.ToTable("inventory_entries", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_inventory_entries_quantity", "\"Quantity\" BETWEEN 1 AND 100000");
+                        });
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.ProductCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -578,6 +609,29 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryEntry", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.PurchaseReceipt", "Receipt")
+                        .WithMany()
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.PurchaseReceiptLine", null)
+                        .WithOne()
+                        .HasForeignKey("DulceTradicion.Infrastructure.InventoryEntry", "ReceiptId", "PurchaseLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Receipt");
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceipt", b =>

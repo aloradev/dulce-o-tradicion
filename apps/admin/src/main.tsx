@@ -7,10 +7,11 @@ import { ClientPrices } from './ClientPrices'
 import { Quotes } from './Quotes'
 import { SalesOrders } from './SalesOrders'
 import { Purchases } from './Purchases'
+import { Inventory } from './Inventory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'purchases' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'purchases' | 'inventory' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
@@ -19,6 +20,7 @@ const navigation: { id: Section; label: string }[] = [
   { id: 'quotes', label: 'Cotizaciones' },
   { id: 'orders', label: 'Pedidos de clientes' },
   { id: 'purchases', label: 'Compras a proveedores' },
+  { id: 'inventory', label: 'Inventario' },
   { id: 'staff', label: 'Accesos del equipo' },
   { id: 'account', label: 'Mi cuenta' },
 ]
@@ -34,6 +36,7 @@ function App() {
   const [session, setSession] = useState<Session | null>()
   const [section, setSection] = useState<Section>('customers')
   const [linkedOrder, setLinkedOrder] = useState<string | null>(null)
+  const [linkedPurchase, setLinkedPurchase] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -52,6 +55,7 @@ function App() {
     setSignedOut(true)
     setSection('customers')
     setLinkedOrder(null)
+    setLinkedPurchase(null)
     setError('')
     setSession(null)
     requestAnimationFrame(() => main.current?.focus())
@@ -136,7 +140,7 @@ function App() {
   const administrator = session?.roles.includes('Admin')
   const purchasing = session?.roles.includes('Purchasing')
   const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' ||
-    (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases')))
+    (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases' || item.id === 'inventory')))
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
     purchasing ? 'suppliers' : 'account'
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
@@ -150,7 +154,10 @@ function App() {
           {allowedNavigation.map(item =>
             <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined}
               onClick={() => {
-                if (item.id !== section) setLinkedOrder(null)
+                if (item.id !== section) {
+                  setLinkedOrder(null)
+                  setLinkedPurchase(null)
+                }
                 setSection(item.id)
                 requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
               }}>{item.label}</button>
@@ -177,7 +184,12 @@ function App() {
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
           }} />}
           {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
-          {activeSection === 'purchases' && <Purchases onExpired={refresh} />}
+          {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
+          {activeSection === 'inventory' && <Inventory onExpired={refresh} onPurchase={id => {
+            setLinkedPurchase(id)
+            setSection('purchases')
+            requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+          }}/>}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
             <dl className="account-details">

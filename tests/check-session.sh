@@ -65,6 +65,7 @@ test "$(status "$base/api/customers")" = 403
 test "$(status "$base/api/suppliers")" = 403
 test "$(status "$base/api/catalog/products")" = 403
 test "$(status "$base/api/orders")" = 403
+test "$(status "$base/api/inventory")" = 403
 test "$(status "$base/api/staff")" = 403
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 403
@@ -194,3 +195,11 @@ next_receipt=$(jq -c --arg id "$next_receipt_id" '.id = $id | .reference = null'
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$next_receipt" "$receipt_url")" = 201
 "${http[@]}" --fail "$receipt_url" | jq -e '(.items | length) == 2 and .items[1].reference == "REM-01"'
 "${http[@]}" --fail "$base/api/purchases/$purchase_id" | jq -e '.lines[0].received == 2'
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" |
+  jq -e '(.items | length) == 1 and .items[0].sku == "EM-01" and .items[0].quantity == 2'
+"${http[@]}" --fail "$base/api/inventory/$product_id/entries" |
+  jq -e --arg purchase "$purchase_id" '(.items | length) == 2 and all(.items[]; .purchaseId == $purchase and .quantity == 1)'
+zero_stock_product=$(jq -c '.sku = "EM-02" | .name = "Producto sin recepciones"' <<< "$product")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$zero_stock_product" "$base/api/catalog/products")" = 204
+"${http[@]}" --fail "$base/api/inventory?search=EM-02" |
+  jq -e '(.items | length) == 1 and .items[0].quantity == 0'

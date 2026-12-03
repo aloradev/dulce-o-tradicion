@@ -54,15 +54,21 @@ internal static class ReceiptEndpoints
         {
             var ids = quantities.Keys.ToArray();
             var ordered = await db.SupplierPurchases.Where(x => x.Id == purchaseId).SelectMany(x => x.Lines)
-                .Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Quantity, ct);
+                .Where(x => ids.Contains(x.Id))
+                .Select(x => new { x.Id, x.Quantity, x.SalesOrderLine.ProductId }).ToDictionaryAsync(x => x.Id, ct);
             if (ordered.Count != ids.Length) return Invalid("Selecciona partidas de esta compra.");
             var received = await ReceivedAsync(db, ids, ct);
-            if (lines.Any(x => x.Quantity > ordered[x.PurchaseLineId] - received.GetValueOrDefault(x.PurchaseLineId)))
+            if (lines.Any(x => x.Quantity > ordered[x.PurchaseLineId].Quantity - received.GetValueOrDefault(x.PurchaseLineId)))
                 return Conflict("Una cantidad supera lo pendiente. Actualiza la compra y revisa las partidas.");
 
             var receipt = new PurchaseReceipt { Id = input.Id, PurchaseId = purchaseId, Reference = reference, ReceivedById = actor };
             receipt.Lines.AddRange(lines.Select(x => new PurchaseReceiptLine { PurchaseLineId = x.PurchaseLineId, Quantity = x.Quantity }));
             db.PurchaseReceipts.Add(receipt);
+            db.InventoryEntries.AddRange(lines.Select(x => new InventoryEntry
+            {
+                ReceiptId = receipt.Id, PurchaseLineId = x.PurchaseLineId,
+                ProductId = ordered[x.PurchaseLineId].ProductId, Quantity = x.Quantity
+            }));
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Results.Created($"/api/purchases/{purchaseId}/receipts", new ReceiptLink(receipt.Id, receipt.Number));

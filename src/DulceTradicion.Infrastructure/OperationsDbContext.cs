@@ -15,6 +15,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
     public DbSet<SupplierPurchase> SupplierPurchases => Set<SupplierPurchase>();
     public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
+    public DbSet<InventoryEntry> InventoryEntries => Set<InventoryEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -142,5 +143,14 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             table.HasCheckConstraint("CK_purchase_receipt_lines_quantity", "\"Quantity\" BETWEEN 1 AND 100000"));
         receiptLine.HasKey("ReceiptId", nameof(PurchaseReceiptLine.PurchaseLineId));
         receiptLine.HasOne(x => x.PurchaseLine).WithMany().HasForeignKey(x => x.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
+
+        var entry = modelBuilder.Entity<InventoryEntry>();
+        entry.ToTable("inventory_entries", table =>
+            table.HasCheckConstraint("CK_inventory_entries_quantity", "\"Quantity\" BETWEEN 1 AND 100000"));
+        entry.HasIndex(x => new { x.ReceiptId, x.PurchaseLineId }).IsUnique();
+        entry.HasOne<PurchaseReceiptLine>().WithOne()
+            .HasForeignKey<InventoryEntry>(x => new { x.ReceiptId, x.PurchaseLineId }).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne(x => x.Receipt).WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        entry.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -144,9 +144,9 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
   </>
 }
 
-export function Purchases({ onExpired }: { onExpired: () => Promise<void> }) {
+export function Purchases({ initialId, onExpired }: { initialId: string | null; onExpired: () => Promise<void> }) {
   const [creating, setCreating] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState(initialId)
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [rows, setRows] = useState<Page>()
