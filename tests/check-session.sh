@@ -118,3 +118,17 @@ version=$("${http[@]}" --fail "$base/api/client-prices?customerId=$customer_id" 
 updated_price=$(jq -c --arg version "$version" '.version = $version | .unitPrice = 130' <<< "$price")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$updated_price" "$base/api/client-prices")" = 204
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$updated_price" "$base/api/client-prices")" = 409
+quote=$(jq -nc --arg customer "$customer_id" --arg product "$product_id" '{customerId:$customer,lines:[{productId:$product,quantity:2}]}')
+test "$(status --json "$quote" "$base/api/quotes")" = 400
+draft=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" --json "$quote" "$base/api/quotes" | jq -ec 'select(.subtotal == 260 and .confirmedAt == null)')
+quote_id=$(jq -er .id <<< "$draft")
+current_version=$("${http[@]}" --fail "$base/api/client-prices?customerId=$customer_id" | jq -er '.items[0].version')
+new_price=$(jq -c --arg version "$current_version" '.version = $version | .unitPrice = 150' <<< "$price")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$new_price" "$base/api/client-prices")" = 204
+edited=$(jq -c --arg version "$(jq -er .version <<< "$draft")" '.version = $version | .lines[0].quantity = 3' <<< "$quote")
+draft=$("${http[@]}" --fail -X PUT -H "X-CSRF-TOKEN: $token" --json "$edited" "$base/api/quotes/$quote_id" | jq -ec 'select(.subtotal == 390 and .lines[0].unitPrice == 130)')
+confirmation=$(jq -c '{version}' <<< "$draft")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$confirmation" "$base/api/quotes/$quote_id/confirm")" = 200
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$confirmation" "$base/api/quotes/$quote_id/confirm")" = 200
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$edited" "$base/api/quotes/$quote_id")" = 409
+"${http[@]}" --fail "$base/api/quotes/$quote_id" | jq -e '.confirmedAt != null and .subtotal == 390'

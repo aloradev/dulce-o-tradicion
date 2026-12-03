@@ -67,6 +67,11 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .catalog-filters { margin-block: 1rem; }
 .price-search { flex: 1 1 14rem; max-width: 26rem; }
 .customer-actions .price-search input { width: 100%; }
+.customer-list .quote-line { flex-wrap: wrap; }
+.quote-line label { max-width: 12rem; }
+.quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }
+.quote-notes textarea { width: 100%; border: 1px solid #748176; border-radius: .45rem; padding: .6rem .75rem; }
+.quote-total { font-weight: 650; margin-block: .9rem; }
 .customer-form .checkbox { display: flex; align-items: center; gap: .5rem; }
 .customer-form .checkbox input { width: 1.5rem; min-height: 1.5rem; margin: 0; padding: 0; appearance: auto; }
 .account-details { display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; margin: 1rem 0; }

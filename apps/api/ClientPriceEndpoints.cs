@@ -13,14 +13,23 @@ internal static class ClientPriceEndpoints
         group.MapPost("", SaveAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
     }
 
-    private static async Task<IResult> ListAsync(Guid customerId, int? page, OperationsDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListAsync(Guid customerId, int? page, string? search,
+        OperationsDbContext db, CancellationToken ct)
     {
         const int pageSize = 20;
         var currentPage = page ?? 1;
-        if (customerId == Guid.Empty || currentPage is < 1 or > int.MaxValue / pageSize)
+        if (customerId == Guid.Empty || currentPage is < 1 or > int.MaxValue / pageSize || search?.Length > 200)
             return Results.BadRequest();
 
-        var prices = await db.ClientPrices.AsNoTracking().Where(x => x.CustomerId == customerId)
+        var query = db.ClientPrices.AsNoTracking().Where(x => x.CustomerId == customerId);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            var pattern = $"%{term}%";
+            query = query.Where(x => EF.Functions.ILike(x.Product.Name, pattern, "\\") ||
+                EF.Functions.ILike(x.Product.Sku, pattern, "\\"));
+        }
+        var prices = await query
             .OrderBy(x => x.Product.Name).ThenBy(x => x.ProductId)
             .Skip((currentPage - 1) * pageSize).Take(pageSize + 1)
             .Select(x => new PriceRow(x.ProductId, x.Product.Name, x.Product.Sku, x.Product.Active,
@@ -72,5 +81,8 @@ internal static class ClientPriceEndpoints
     private static IResult Changed() => Results.Conflict(new { message = "El precio cambió. Cancela la edición y vuelve a abrirlo." });
 
     internal sealed record PriceInput(Guid CustomerId, Guid ProductId, decimal UnitPrice, Guid? Version);
-    private sealed record PriceRow(Guid ProductId, string ProductName, string Sku, bool Active, decimal UnitPrice, Guid Version);
+    private sealed record PriceRow(Guid ProductId, string ProductName, string Sku, bool Active, decimal UnitPrice, Guid Version)
+    {
+        public Guid Id => ProductId;
+    }
 }

@@ -11,6 +11,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<CatalogProduct> Products => Set<CatalogProduct>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<ClientPrice> ClientPrices => Set<ClientPrice>();
+    public DbSet<SalesQuote> SalesQuotes => Set<SalesQuote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -69,5 +70,23 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         clientPrice.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         clientPrice.Property(x => x.UnitPrice).HasPrecision(12, 2);
         clientPrice.Property(x => x.Version).IsConcurrencyToken();
+
+        var quote = modelBuilder.Entity<SalesQuote>();
+        quote.ToTable("sales_quotes");
+        quote.Property(x => x.Number).UseIdentityAlwaysColumn();
+        quote.HasIndex(x => x.Number).IsUnique();
+        quote.Property(x => x.CustomerName).HasMaxLength(200);
+        quote.Property(x => x.Notes).HasMaxLength(1000);
+        quote.Property(x => x.Version).IsConcurrencyToken();
+        quote.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        quote.HasMany(x => x.Lines).WithOne().HasForeignKey("QuoteId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+
+        var line = modelBuilder.Entity<SalesQuoteLine>();
+        line.ToTable("sales_quote_lines", table =>
+            table.HasCheckConstraint("CK_sales_quote_lines_amount", "\"Quantity\" BETWEEN 1 AND 100000 AND \"UnitPrice\" > 0"));
+        line.Property(x => x.Sku).HasMaxLength(64);
+        line.Property(x => x.ProductName).HasMaxLength(200);
+        line.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        line.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }

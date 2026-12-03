@@ -8,7 +8,7 @@ type Page<T> = { items: T[]; hasNext: boolean }
 const endpoint = '/api/client-prices'
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 
-function Picker<T extends { id: string; active: boolean }>({ label, path, describe, onSelect, onExpired }: {
+export function Picker<T extends { id: string; active: boolean }>({ label, path, describe, onSelect, onExpired }: {
   label: string
   path: string
   describe: (item: T) => string
@@ -24,7 +24,7 @@ function Picker<T extends { id: string; active: boolean }>({ label, path, descri
     const params = new URLSearchParams({ search: query.search, page: String(query.page) })
     setLoading(true)
     setError(false)
-    fetch(path + '?' + params, { signal: request.signal, cache: 'no-store' }).then(async response => {
+    fetch(path + (path.includes('?') ? '&' : '?') + params, { signal: request.signal, cache: 'no-store' }).then(async response => {
       if (response.status === 401 && !request.signal.aborted) return await onExpired()
       if (!response.ok) throw new Error()
       const data: Page<T> = await response.json()

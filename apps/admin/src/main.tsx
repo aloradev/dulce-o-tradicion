@@ -4,15 +4,17 @@ import { changeSession, readSession, type Session } from './session'
 import { BusinessDirectory } from './BusinessDirectory'
 import { ProductCatalog } from './ProductCatalog'
 import { ClientPrices } from './ClientPrices'
+import { Quotes } from './Quotes'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
   { id: 'catalog', label: 'Productos y categorías' },
   { id: 'prices', label: 'Precios por cliente' },
+  { id: 'quotes', label: 'Cotizaciones' },
   { id: 'staff', label: 'Accesos del equipo' },
   { id: 'account', label: 'Mi cuenta' },
 ]
@@ -162,6 +164,7 @@ function App() {
           {activeSection === 'staff' && <StaffAccess />}
           {activeSection === 'catalog' && <ProductCatalog onExpired={refresh} />}
           {activeSection === 'prices' && <ClientPrices onExpired={refresh} />}
+          {activeSection === 'quotes' && <Quotes onExpired={refresh} />}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
             <dl className="account-details">
