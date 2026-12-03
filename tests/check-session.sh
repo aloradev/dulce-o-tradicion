@@ -29,6 +29,7 @@ csrf() { "${http[@]}" --fail "$base/api/auth/csrf" | jq -er .token; }
 payload=$(jq -nc '{userName:env.DevAdmin__UserName,password:env.DevAdmin__Password}')
 test "$(status "$base/api/auth/me")" = 401
 test "$(status "$base/api/customers")" = 401
+test "$(status "$base/api/staff")" = 401
 test "$(status --json "$payload" "$base/api/auth/login")" = 400
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json '{"userName":"ci-admin","password":"incorrect"}' "$base/api/auth/login")" = 401
@@ -44,16 +45,29 @@ details=$("${http[@]}" --fail "$base/api/customers/$customer_id")
 updated=$(jq -c '.creditDays = 45' <<< "$details")
 "${http[@]}" --fail -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/customers/$customer_id" | jq -e '.creditDays == 45'
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/customers/$customer_id")" = 409
+assistant_payload=$(jq -c '.userName = "ci-assistant"' <<< "$payload")
+staff_payload=$(jq -c '.role = "Assistant"' <<< "$assistant_payload")
+test "$(status --json "$staff_payload" "$base/api/staff")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 409
+"${http[@]}" --fail "$base/api/staff" | jq -e 'any(.userName == "ci-assistant" and .role == "Assistant" and (keys | sort) == ["id","role","userName"])'
 test "$(status -X POST "$base/api/auth/logout")" = 400
 token=$(csrf)
 test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
 test "$(status "$base/api/auth/me")" = 401
-psql -h 127.0.0.1 -U postgres -d dulce_ci -v ON_ERROR_STOP=1 <<'SQL'
-INSERT INTO dulce.staff_accounts ("Id", "UserName", "NormalizedUserName", "PasswordHash", "SecurityStamp", "Version", "Role")
-SELECT gen_random_uuid(), 'ci-assistant', 'CI-ASSISTANT', "PasswordHash", gen_random_uuid()::text, gen_random_uuid(), 'Assistant'
-FROM dulce.staff_accounts WHERE "NormalizedUserName" = 'CI-ADMIN';
-SQL
 token=$(csrf)
-assistant_payload=$(jq -c '.userName = "ci-assistant"' <<< "$payload")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204
 test "$(status "$base/api/customers")" = 403
+test "$(status "$base/api/staff")" = 403
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 403
+new_password="Bb2!$(openssl rand -hex 24)"
+password_change=$(jq -nc --arg new "$new_password" '{currentPassword:env.DevAdmin__Password,newPassword:$new}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$password_change" "$base/api/auth/password")" = 204
+test "$(status "$base/api/auth/me")" = 200
+token=$(csrf)
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 401
+assistant_payload=$(jq -c --arg new "$new_password" '.password = $new' <<< "$assistant_payload")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204

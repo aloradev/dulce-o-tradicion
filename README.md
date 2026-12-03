@@ -64,6 +64,8 @@ dotnet run --project apps/api --launch-profile DulceTradicion.Api -- --create-de
 
 This explicit command exits after setup. Repeating it preserves the existing administrator's password. Remove the bootstrap password from user secrets afterward. Start the API normally and use the HTTPS address for cookies.
 
+Sign in as the administrator and open **Accesos → Nueva cuenta**. Assign the staff member a username, one role and an initial password. Each staff member can set a private password through **Mi cuenta → Cambiar contraseña**.
+
 If a restricted development account cannot write the default ASP.NET key ring, set `DevelopmentKeyDirectory` to a private writable directory outside the repository. Restrict directory access to that account because this override persists key files without an encryptor. Normal installations can use the framework default.
 
 The panel should call `GET /api/auth/csrf`, keep the returned token in memory, and send it in `X-CSRF-TOKEN` with a JSON `POST /api/auth/login` containing `userName` and `password`. After login, `GET /api/auth/me` returns the account and role. Obtain a fresh CSRF token before `POST /api/auth/logout`. Login and logout return 204 on success. The browser must retain cookies across these requests.

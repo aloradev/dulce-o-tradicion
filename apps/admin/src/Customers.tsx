@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
 
 type CustomerRow = {
@@ -30,6 +30,13 @@ export function Customers({ onExpired }: { onExpired: () => Promise<void> }) {
   const [listError, setListError] = useState('')
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  function closeEditor() {
+    setEditor(null)
+    setActionError('')
+    requestAnimationFrame(() => heading.current?.focus())
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -92,7 +99,7 @@ export function Customers({ onExpired }: { onExpired: () => Promise<void> }) {
         if (problem.errors) throw new Error(Object.values(problem.errors).flat().join(' '))
       }
       if (!response.ok) throw new Error('No se pudo guardar el cliente.')
-      setEditor(null)
+      closeEditor()
       setNotice('Cliente guardado.')
       setQuery(previous => ({ ...previous }))
     } catch (error) {
@@ -102,12 +109,12 @@ export function Customers({ onExpired }: { onExpired: () => Promise<void> }) {
   }
 
   return <section className="customer-panel" aria-labelledby="customers">
-    <h2 id="customers">Clientes y hoteles</h2>
+    <h2 id="customers" ref={heading} tabIndex={-1}>Clientes y hoteles</h2>
     {notice && <p role="status">{notice}</p>}
     {actionError && <p role="alert">{actionError}</p>}
     {editor ? <form className="customer-form" onSubmit={save} key={editor.id}>
       <h3>{editor.id ? 'Editar cliente' : 'Nuevo cliente'}</h3>
-      <label>Razón social<input name="legalName" defaultValue={editor.legalName} required maxLength={200}/></label>
+      <label>Razón social (obligatoria)<input name="legalName" defaultValue={editor.legalName} autoFocus required maxLength={200}/></label>
       <label>Nombre comercial<input name="tradeName" defaultValue={editor.tradeName ?? ''} maxLength={200}/></label>
       <label>RFC<input name="taxId" defaultValue={editor.taxId ?? ''} maxLength={13}/></label>
       <label>Días de crédito<input name="creditDays" type="number" min={0} max={365} defaultValue={editor.creditDays ?? ''}/></label>
@@ -116,7 +123,7 @@ export function Customers({ onExpired }: { onExpired: () => Promise<void> }) {
       <label className="checkbox"><input name="active" type="checkbox" defaultChecked={editor.active}/> Activo</label>
       <div className="customer-actions">
         <button disabled={busy}>{busy ? 'Guardando…' : 'Guardar cliente'}</button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => { setEditor(null); setActionError('') }}>Cancelar</button>
+        <button type="button" className="secondary" disabled={busy} onClick={closeEditor}>Cancelar</button>
       </div>
     </form> : <>
       <div className="customer-actions">

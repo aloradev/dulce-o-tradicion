@@ -1,0 +1,26 @@
+# Revisión de UX/UI del panel
+
+Cada pantalla nueva o modificada debe tener una revisión interna antes de declararse lista. El objetivo de accesibilidad es [WCAG 2.2 nivel AA](https://www.w3.org/TR/WCAG22/). La aprobación interna se registra con evidencia por flujo. Una revisión parcial se registra como pendiente.
+
+## Criterios de revisión
+
+| Área | Evidencia para cerrar la revisión |
+| --- | --- |
+| Usabilidad | Una persona puede completar la tarea principal con datos de prueba. Verificar navegación, términos en español, confirmaciones y recuperación de errores. |
+| Estados | Verificar carga, vacío, éxito, error y permisos cuando apliquen. Los errores deben indicar una acción y conservar los datos ingresados cuando sea posible. |
+| Teclado | Completar el flujo con Tab, Shift+Tab y Enter. Revisar orden y visibilidad del foco, entrada a formularios y regreso al cancelar o guardar. |
+| Lector de pantalla | Verificar encabezados, etiquetas, valores, instrucciones y anuncios de error o éxito. Probar al menos con NVDA y Edge o Firefox en Windows. |
+| Diseño adaptable | Revisar escritorio y móvil. Comprobar redistribución a 320 px CSS y ampliación de texto al 200 %. |
+| Contraste y controles | Comprobar 4.5:1 para texto normal, 3:1 para texto grande y componentes cuando corresponda. Revisar tamaño y espaciado de los controles según WCAG 2.2. |
+| Evidencia | Registrar pantalla, flujo, versión, navegador, resultado y hallazgos abiertos. Complementar las pruebas manuales con un escáner automatizado cuando esté disponible. |
+
+## Inventario de pantallas actuales
+
+La compilación de TypeScript y Vite pasó. El contraste calculado para el texto principal es 11.82:1, para los botones principales 10.54:1 y para los mensajes de error 6.73:1. El borde de los campos alcanza 3.01:1 sobre el fondo crema. Los resultados de esta revisión de código quedan pendientes de completar con las pruebas en navegador de la tabla.
+
+| Pantalla | Revisado en código | Pendiente en navegador |
+| --- | --- | --- |
+| Inicio de sesión | Etiquetas, autocompletado, control para mostrar contraseña, mensajes de error y foco al cambiar de sesión. | Teclado y lector de pantalla durante autenticación, error y salida. |
+| Mi cuenta y cambio de contraseña | Instrucciones vinculadas al campo, foco al abrir y cerrar el formulario, aviso de éxito. | Sesión real, recuperación de errores, lectura de estados y zoom. |
+| Clientes y hoteles | Búsqueda etiquetada, estados del listado, campo obligatorio visible, foco al abrir y cerrar alta o edición. | Búsqueda, paginación y guardado con datos de prueba, teclado y lector de pantalla. |
+| Accesos del equipo | Navegación de secciones, selección de rol, reglas de contraseña y aviso de creación. | Alta desde Administración, permisos con otro rol, teclado y lector de pantalla. |

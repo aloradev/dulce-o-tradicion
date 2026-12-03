@@ -10,6 +10,9 @@
 .brandfoot { position: absolute; bottom: 2.5rem; font-size: .84rem; letter-spacing: .12em; text-transform: uppercase; }
 main { padding: 3rem 1.5rem; }
 .card { width: min(100%, 370px); }
+.skip-link { position: absolute; top: .5rem; left: .5rem; z-index: 2; padding: .65rem 1rem; background: #fbf8f0; color: #204637; transform: translateY(-150%); }
+.skip-link:focus { transform: none; }
+main, .card, .customer-panel, .customer-form { min-width: 0; overflow-wrap: anywhere; }
 h1 { font: 500 clamp(2.2rem,4vw,3.6rem)/1.08 Georgia, serif; letter-spacing: -.05em; margin-bottom: 2.25rem; }
 label,dt { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .45rem; }
 input { width: 100%; min-height: 48px; background: #fffdf8; border: 1px solid #899385; padding: .7rem .85rem; border-radius: 5px; font: inherit; }
@@ -28,7 +31,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .admin-content { width: min(100%, 940px); margin-inline: auto; }
 .admin-content .card { width: 100%; border-bottom: 1px solid #d9dace; padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
 .admin-content .card h1 { font-size: 2rem; margin-bottom: .75rem; }
-.admin-content .card form, .admin-content .card dl { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.admin-content .card > form, .admin-content .card dl { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .admin-content .card dt, .admin-content .card .primary { width: auto; margin: 0; }
 .customer-panel h2 { font: 500 clamp(2rem, 4vw, 3.25rem)/1.15 Georgia, serif; margin-bottom: 1rem; }
 .customer-panel h3 { font-size: 1.2rem; font-weight: 600; }
@@ -39,15 +42,18 @@ button:disabled { opacity: .65; cursor: wait; }
 .customer-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid #d9dace; overflow-wrap: anywhere; }
 .customer-list p { font-size: .9rem; }
 .secondary { background: #e9eee7; color: #204637; }
+.password-settings, .admin-navigation { margin-block: 1rem; }
+.admin-navigation button[aria-pressed="false"] { background: #e9eee7; color: #204637; }
+.role-select { display: block; width: 100%; padding: .7rem .85rem; margin-top: .3rem; border: 1px solid #899385; border-radius: 5px; background: #fffdf8; }
 .customer-form { display: grid; gap: .65rem; max-width: 620px; }
 .customer-form input { display: block; margin-top: .3rem; }
 .customer-form .checkbox { display: flex; align-items: center; gap: .5rem; }
-.customer-form .checkbox input { width: 1.1rem; min-height: 1.1rem; margin: 0; appearance: auto; }
+.customer-form .checkbox input { width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0; appearance: auto; }
 @media(max-width: 700px) {
   .layout { display: flex; flex-direction: column; }
   .brand { padding: 1.4rem; flex-direction: row; align-items: center; justify-content: flex-start; gap: 1rem; border-right: 0; border-bottom: 4px solid #ca915a; }
-  .tile { width: 40px; height: 40px; margin: 0; }
-  .wordmark { font-size: 2rem; }
+  .tile { width: 32px; height: 32px; margin: 0; flex-shrink: 0; }
+  .wordmark, .layout:has(.admin-content) .wordmark { font-size: clamp(1.45rem, 7vw, 2rem); }
   .wordmark br { display: none; }
   .wordmark i { margin-right: .15em; }
   .brandfoot { display: none; }
