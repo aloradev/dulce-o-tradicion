@@ -1,29 +1,47 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { readCsrfToken } from './session'
 
-type Stock = { id: string; sku: string; name: string; active: boolean; quantity: number }
+type Stock = { id: string; sku: string; name: string; active: boolean; quantity: number; reserved: number; available: number; shortfall: number }
 type Entry = {
   id: string; quantity: number; receivedAt: string; receiptNumber: number
   purchaseId: string; reference: string | null
 }
 type Page<T> = { items: T[]; hasNext: boolean }
-type EntryPage = Page<Entry> & { product: Pick<Stock, 'id' | 'sku' | 'name'> }
+type Count = { id: string; countedAt: string; previousQuantity: number; countedQuantity: number; reason: string }
+type ProductPage = (Page<Entry> | Page<Count>) & { product: Stock }
+type EntryPage = Page<Entry> & { product: Stock }
+type CountPage = Page<Count> & { product: Stock }
+type Detail = { id: string; page: number; view: 'entries' | 'counts' }
 const path = '/api/inventory'
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Cancun' })
 const units = new Intl.NumberFormat('es-MX')
 
-export function Inventory({ onExpired, onPurchase }: {
+function StockBalance({ stock }: { stock: Stock }) {
+  return <div>
+    <p>Existencias {units.format(stock.quantity)} u. · Reservadas {units.format(stock.reserved)} u.</p>
+    <p>Disponibles {units.format(stock.available)} u.{stock.shortfall > 0 && ' · Faltante ' + units.format(stock.shortfall) + ' u.'}</p>
+  </div>
+}
+
+export function Inventory({ onExpired, onPurchase, canCount }: {
   onExpired: () => Promise<void>
   onPurchase: (id: string) => void
+  canCount: boolean
 }) {
   const [query, setQuery] = useState({ page: 1, search: '' })
-  const [detail, setDetail] = useState<{ id: string; page: number }>()
+  const [detail, setDetail] = useState<Detail>()
   const [stock, setStock] = useState<Page<Stock>>()
   const [entries, setEntries] = useState<EntryPage>()
+  const [counts, setCounts] = useState<CountPage>()
+  const [request, setRequest] = useState<{ id: string; expectedQuantity: number }>()
+  const [saving, setSaving] = useState(false)
+  const [countError, setCountError] = useState('')
+  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [revision, setRevision] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
-  const url = detail ? path + '/' + detail.id + '/entries?page=' + detail.page :
+  const url = detail ? path + '/' + detail.id + '/' + detail.view + '?page=' + detail.page :
     path + '?' + new URLSearchParams({ page: String(query.page), search: query.search })
 
   useEffect(() => {
@@ -35,7 +53,8 @@ export function Inventory({ onExpired, onPurchase }: {
       if (!response.ok) throw new Error()
       const data = await response.json()
       if (request.signal.aborted) return
-      if (detail) setEntries(data as EntryPage)
+      if (detail?.view === 'counts') setCounts(data as CountPage)
+      else if (detail) setEntries(data as EntryPage)
       else setStock(data as Page<Stock>)
     }).catch(() => { if (!request.signal.aborted) setError(true) })
       .finally(() => { if (!request.signal.aborted) setLoading(false) })
@@ -43,10 +62,45 @@ export function Inventory({ onExpired, onPurchase }: {
   }, [url, detail, revision, onExpired])
 
   function open(id?: string) {
-    setDetail(id ? { id, page: 1 } : undefined)
+    if (request && !window.confirm('¿Descartar el conteo sin guardar?')) return
+    setDetail(id ? { id, page: 1, view: 'entries' } : undefined)
     setEntries(undefined)
+    setCounts(undefined)
+    setRequest(undefined)
+    setCountError('')
+    setNotice('')
     setLoading(true)
     requestAnimationFrame(() => heading.current?.focus())
+  }
+
+  async function saveCount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!request || !detail || saving) return
+    const fields = new FormData(event.currentTarget)
+    setSaving(true)
+    setCountError('')
+    try {
+      const token = await readCsrfToken()
+      const response = await fetch(path + '/' + detail.id + '/counts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+        body: JSON.stringify({ ...request, countedQuantity: Number(fields.get('quantity')), reason: fields.get('reason') }),
+      })
+      if (response.status === 401) return await onExpired()
+      if (!response.ok && response.headers.get('Content-Type')?.includes('json')) {
+        const data: { message?: string; errors?: Record<string, string[]> } = await response.json()
+        if (data.errors) throw new Error(Object.values(data.errors).flat().join(' '))
+        if (data.message) throw new Error(data.message)
+      }
+      if (!response.ok) throw new Error('No se pudo registrar el conteo.')
+      setRequest(undefined)
+      setNotice('Conteo registrado.')
+      setLoading(true)
+      setDetail({ ...detail, page: 1 })
+      requestAnimationFrame(() => heading.current?.focus())
+    } catch (cause) {
+      setCountError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'Revisa tu conexión e intenta de nuevo.')
+    } finally { setSaving(false) }
   }
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -57,16 +111,29 @@ export function Inventory({ onExpired, onPurchase }: {
   }
 
   const page = detail?.page ?? query.page
-  const result = detail ? entries : stock
+  const history: ProductPage | undefined = detail?.view === 'counts' ? counts : entries
+  const result = detail ? history : stock
   function changePage(next: number) {
     if (detail) setDetail({ ...detail, page: next })
     else setQuery({ ...query, page: next })
   }
 
   return <section className="customer-panel" aria-labelledby="inventory-title">
-    <h1 id="inventory-title" ref={heading} tabIndex={-1}>{detail ? 'Historial de entradas' : 'Inventario'}</h1>
-    {detail ? <button className="secondary" onClick={() => open()}>Volver a inventario</button> : <>
-      <p>Las existencias registradas reflejan las recepciones de compras.</p>
+    <h1 id="inventory-title" ref={heading} tabIndex={-1}>{detail ? 'Historial de inventario' : 'Inventario'}</h1>
+    {notice && <p role="status">{notice}</p>}
+    {detail ? <>
+      <button className="secondary" disabled={saving} onClick={() => open()}>Volver a inventario</button>
+      <nav className="customer-actions catalog-filters" aria-label="Tipos de movimientos">
+        {(['entries', 'counts'] as const).map(view => <button key={view} type="button"
+          className={detail.view === view ? '' : 'secondary'} aria-pressed={detail.view === view}
+          disabled={saving} onClick={() => {
+            if (detail.view === view || (request && !window.confirm('¿Descartar el conteo sin guardar?'))) return
+            setRequest(undefined); setCountError(''); setNotice('')
+            setDetail({ ...detail, view, page: 1 })
+          }}>{view === 'entries' ? 'Entradas' : 'Conteos y ajustes'}</button>)}
+      </nav>
+    </> : <>
+      <p>El saldo incorpora recepciones y ajustes por conteo físico.</p>
       <form className="customer-actions catalog-filters" onSubmit={search}>
         <label className="price-search">Buscar producto por nombre o SKU
           <input type="search" name="search" defaultValue={query.search} maxLength={200}/>
@@ -74,12 +141,46 @@ export function Inventory({ onExpired, onPurchase }: {
         <button>Buscar</button>
       </form>
     </>}
-    {loading ? <p role="status">Consultando {detail ? 'entradas' : 'existencias'}…</p> : error ? <>
+    {loading ? <p role="status">Consultando {detail ? 'movimientos' : 'existencias'}…</p> : error ? <>
       <p role="alert">No se pudo consultar el inventario.</p>
       <button onClick={() => setRevision(previous => previous + 1)}>Reintentar</button>
     </> : <>
-      {detail && entries ? <>
-        <h2 className="catalog-form-title catalog-filters">{entries.product.sku} · {entries.product.name}</h2>
+      {detail && history && <>
+        <h2 className="catalog-form-title catalog-filters">{history.product.sku} · {history.product.name}</h2>
+        <StockBalance stock={history.product}/>
+      </>}
+      {detail?.view === 'counts' && counts ? <>
+        {canCount && (request ? <form className="customer-form catalog-filters" onSubmit={saveCount}>
+          <h3>Registrar conteo físico</h3>
+          <label>Unidades contadas<input autoFocus name="quantity" type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1}
+            required disabled={saving}/></label>
+          <label>Motivo<input name="reason" maxLength={300} required disabled={saving}/></label>
+          {countError && <p role="alert">{countError}</p>}
+          <div className="customer-actions">
+            <button disabled={saving}>{saving ? 'Registrando…' : 'Guardar conteo'}</button>
+            <button type="button" className="secondary" disabled={saving} onClick={() => {
+              setRequest(undefined); setCountError('')
+              requestAnimationFrame(() => heading.current?.focus())
+            }}>Cancelar</button>
+            <button type="button" className="secondary" disabled={saving} onClick={() => {
+              if (window.confirm('¿Descartar esta captura y consultar el saldo vigente?')) {
+                setRequest(undefined); setCountError(''); setRevision(previous => previous + 1)
+              }
+            }}>Actualizar saldo</button>
+          </div>
+        </form> : <button className="catalog-tabs" onClick={() => {
+          setNotice('')
+          setRequest({ id: crypto.randomUUID(), expectedQuantity: counts.product.quantity })
+        }}>Registrar conteo</button>)}
+        {!counts.items.length ? <p role="status">Aún no hay conteos registrados.</p> :
+          <ul className="customer-list">{counts.items.map(item => {
+            const difference = item.countedQuantity - item.previousQuantity
+            return <li className="quote-line" key={item.id}><div>
+              <strong>{difference > 0 ? '+' : ''}{units.format(difference)} u. · {item.reason}</strong>
+              <p>{date.format(new Date(item.countedAt))} · De {units.format(item.previousQuantity)} a {units.format(item.countedQuantity)} u.</p>
+            </div></li>
+          })}</ul>}
+      </> : detail?.view === 'entries' && entries ? <>
         {!entries.items.length ? <p role="status">Este producto aún no tiene entradas registradas.</p> :
           <ul className="customer-list">{entries.items.map(entry => <li className="quote-line" key={entry.id}>
             <div><strong>Recepción {entry.receiptNumber} · +{units.format(entry.quantity)} u.</strong>
@@ -88,16 +189,16 @@ export function Inventory({ onExpired, onPurchase }: {
             <button className="secondary" aria-label={'Ver compra de la recepción ' + entry.receiptNumber}
               onClick={() => onPurchase(entry.purchaseId)}>Ver compra</button>
           </li>)}</ul>}
-      </> : stock && <>
+      </> : !detail && stock && <>
         {!stock.items.length ? <p role="status">No se encontraron productos.</p> :
           <ul className="customer-list">{stock.items.map(product => <li className="quote-line" key={product.id}>
             <div><strong>{product.name}</strong><p>{product.sku}{!product.active && ' · Inactivo'}</p></div>
-            <span>{units.format(product.quantity)} u.</span>
-            <button className="secondary" aria-label={'Ver entradas de ' + product.name}
-              onClick={() => open(product.id)}>Ver entradas</button>
+            <StockBalance stock={product}/>
+            <button className="secondary" aria-label={'Ver movimientos de ' + product.name}
+              onClick={() => open(product.id)}>Ver movimientos</button>
           </li>)}</ul>}
       </>}
-      {result && (result.hasNext || page > 1) && <nav className="customer-actions" aria-label="Páginas de inventario">
+      {!request && result && (result.hasNext || page > 1) && <nav className="customer-actions" aria-label="Páginas de inventario">
         <button className="secondary" disabled={page === 1} onClick={() => changePage(page - 1)}>Anterior</button>
         <span aria-live="polite">Página {page}</span>
         <button className="secondary" disabled={!result.hasNext} onClick={() => changePage(page + 1)}>Siguiente</button>

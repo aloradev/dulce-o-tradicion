@@ -203,3 +203,45 @@ zero_stock_product=$(jq -c '.sku = "EM-02" | .name = "Producto sin recepciones"'
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$zero_stock_product" "$base/api/catalog/products")" = 204
 "${http[@]}" --fail "$base/api/inventory?search=EM-02" |
   jq -e '(.items | length) == 1 and .items[0].quantity == 0'
+
+count_id=$(cat /proc/sys/kernel/random/uuid)
+count=$(jq -nc --arg id "$count_id" '{id:$id,expectedQuantity:2,countedQuantity:5,reason:"Conteo inicial"}')
+count_url="$base/api/inventory/$product_id/counts"
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$count" "$count_url")" = 403
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$payload" "$base/api/auth/login")" = 204
+token=$(csrf)
+test "$(status --json "$count" "$count_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$count" "$count_url")" = 204
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$count" "$count_url")" = 204
+next_count_id=$(cat /proc/sys/kernel/random/uuid)
+stale=$(jq -c --arg id "$next_count_id" '.id = $id | .countedQuantity = 1' <<< "$count")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$stale" "$count_url")" = 409
+adjustment=$(jq -c '.expectedQuantity = 5 | .reason = "Corrección de conteo"' <<< "$stale")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$adjustment" "$count_url")" = 204
+"${http[@]}" --fail "$count_url" |
+  jq -e '.product.quantity == 1 and (.items | length) == 2 and .items[0].previousQuantity == 5 and .items[0].countedQuantity == 1'
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" | jq -e '.items[0].quantity == 1'
+
+reservation_id=$(cat /proc/sys/kernel/random/uuid)
+reserve=$(jq -nc --arg id "$reservation_id" '{id:$id,expected:0,quantity:1}')
+reserve_url="$base/api/orders/$direct_id/reservations/$line_id"
+test "$(status -X PUT --json "$reserve" "$reserve_url")" = 400
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reserve" "$reserve_url")" = 204
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reserve" "$reserve_url")" = 204
+"${http[@]}" --fail "$base/api/orders/$direct_id/reservations" |
+  jq -e '.[0].reserved == 1 and .[0].available == 0'
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" |
+  jq -e '.items[0] | .quantity == 1 and .reserved == 1 and .available == 0'
+second_line=$("${http[@]}" --fail "$base/api/orders/$order_id/reservations" | jq -er '.[0].id')
+second_reserve=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$reserve")
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$second_reserve" "$base/api/orders/$order_id/reservations/$second_line")" = 400
+release=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .expected = 1 | .quantity = 0' <<< "$reserve")
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$release" "$reserve_url")" = 204
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" | jq -e '.items[0].available == 1'
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$second_reserve" "$base/api/orders/$order_id/reservations/$second_line")" = 204
+shortfall_count=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id,expectedQuantity:1,countedQuantity:0,reason:"Faltante físico"}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$shortfall_count" "$count_url")" = 204
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" |
+  jq -e '.items[0] | .quantity == 0 and .reserved == 1 and .available == 0 and .shortfall == 1'

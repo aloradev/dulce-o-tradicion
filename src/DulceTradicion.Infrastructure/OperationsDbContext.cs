@@ -16,6 +16,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<SupplierPurchase> SupplierPurchases => Set<SupplierPurchase>();
     public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
     public DbSet<InventoryEntry> InventoryEntries => Set<InventoryEntry>();
+    public DbSet<InventoryCount> InventoryCounts => Set<InventoryCount>();
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -152,5 +154,19 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             .HasForeignKey<InventoryEntry>(x => new { x.ReceiptId, x.PurchaseLineId }).OnDelete(DeleteBehavior.Restrict);
         entry.HasOne(x => x.Receipt).WithMany().HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Restrict);
         entry.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+        var count = modelBuilder.Entity<InventoryCount>();
+        count.ToTable("inventory_counts", table => table.HasCheckConstraint(
+            "CK_inventory_counts_quantities", "\"PreviousQuantity\" >= 0 AND \"CountedQuantity\" >= 0"));
+        count.HasIndex(x => new { x.ProductId, x.CountedAt });
+        count.Property(x => x.Reason).HasMaxLength(300);
+        count.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        count.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.CountedById).OnDelete(DeleteBehavior.Restrict);
+
+        var reservation = modelBuilder.Entity<StockReservation>();
+        reservation.ToTable("stock_reservations", table => table.HasCheckConstraint(
+            "CK_stock_reservations_quantity", "\"PreviousQuantity\" BETWEEN 0 AND 100000 AND \"Quantity\" BETWEEN 0 AND 100000 AND \"PreviousQuantity\" <> \"Quantity\""));
+        reservation.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+        reservation.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

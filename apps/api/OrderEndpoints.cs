@@ -13,6 +13,7 @@ internal static class OrderEndpoints
         orders.MapGet("/{id:guid}", GetAsync);
         orders.MapPost("", CreateDirectAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
         orders.MapPost("/from-quote/{quoteId:guid}", CreateFromQuoteAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
+        ReservationEndpoints.Map(orders);
     }
 
     private static async Task<IResult> ListAsync(int? page, string? search, OperationsDbContext db, CancellationToken ct)

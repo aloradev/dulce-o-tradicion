@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DirectOrderForm } from './DirectOrderForm'
+import { OrderReservations } from './OrderReservations'
 
 type OrderRow = {
   id: string
@@ -108,6 +109,7 @@ export function SalesOrders({ initialId, onExpired }: {
         <strong>{money.format(line.quantity * line.unitPrice)}</strong>
       </li>)}</ul>
       <p className="quote-total">Subtotal {money.format(order.subtotal)}</p>
+      <OrderReservations key={order.id} orderId={order.id} onExpired={onExpired}/>
     </> : rows && <>
       {rows.items.length === 0 ? <p role="status">{query.search ? 'No se encontraron pedidos.' :
         'Aún no hay pedidos.'}</p> :

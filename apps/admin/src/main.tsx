@@ -185,7 +185,7 @@ function App() {
           }} />}
           {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
           {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
-          {activeSection === 'inventory' && <Inventory onExpired={refresh} onPurchase={id => {
+          {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh} onPurchase={id => {
             setLinkedPurchase(id)
             setSection('purchases')
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())

@@ -134,6 +134,44 @@ namespace DulceTradicion.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryCount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CountedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CountedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CountedQuantity")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PreviousQuantity")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CountedById");
+
+                    b.HasIndex("ProductId", "CountedAt");
+
+                    b.ToTable("inventory_counts", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_inventory_counts_quantities", "\"PreviousQuantity\" >= 0 AND \"CountedQuantity\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -460,6 +498,39 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.ToTable("staff_accounts", "dulce");
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.StockReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PreviousQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SalesOrderLineId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("SalesOrderLineId");
+
+                    b.ToTable("stock_reservations", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_stock_reservations_quantity", "\"PreviousQuantity\" BETWEEN 0 AND 100000 AND \"Quantity\" BETWEEN 0 AND 100000 AND \"PreviousQuantity\" <> \"Quantity\"");
+                        });
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.Supplier", b =>
                 {
                     b.Property<Guid>("Id")
@@ -611,6 +682,21 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryCount", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.StaffAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CountedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.CatalogProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryEntry", b =>
                 {
                     b.HasOne("DulceTradicion.Infrastructure.CatalogProduct", null)
@@ -717,6 +803,23 @@ namespace DulceTradicion.Infrastructure.Migrations
                         .HasForeignKey("QuoteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.StockReservation", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.StaffAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.SalesOrderLine", "SalesOrderLine")
+                        .WithMany()
+                        .HasForeignKey("SalesOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SalesOrderLine");
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.SupplierPurchase", b =>
