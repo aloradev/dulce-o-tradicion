@@ -156,3 +156,25 @@ changed_order=$(jq -c '.lines[0].quantity = 3' <<< "$direct")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_order" "$base/api/orders")" = 409
 "${http[@]}" --fail "$base/api/orders/$direct_id" |
   jq -e '.quoteNumber == null and .customerReference == null and .subtotal == 300 and .lines[0].quantity == 2'
+
+supplier_for_purchase=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" \
+  --json '{"legalName":"Proveedor de compras","active":true}' "$base/api/suppliers" | jq -er .id)
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchasing_login" "$base/api/auth/login")" = 204
+token=$(csrf)
+line_id=$("${http[@]}" --fail "$base/api/purchases/orders/$direct_id" |
+  jq -er '.[0] | select(.pending == 2 and (has("unitPrice") | not)).id')
+purchase_id=$(cat /proc/sys/kernel/random/uuid)
+purchase=$(jq -nc --arg id "$purchase_id" --arg supplier "$supplier_for_purchase" --arg order "$direct_id" --arg line "$line_id" \
+  '{id:$id,supplierId:$supplier,salesOrderId:$order,lines:[{salesOrderLineId:$line,quantity:1,unitCost:70.25}]}')
+test "$(status --json "$purchase" "$base/api/purchases")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchase" "$base/api/purchases")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchase" "$base/api/purchases")" = 200
+next_id=$(cat /proc/sys/kernel/random/uuid)
+excess=$(jq -c --arg id "$next_id" '.id = $id | .lines[0].quantity = 2' <<< "$purchase")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$excess" "$base/api/purchases")" = 409
+next_purchase=$(jq -c --arg id "$next_id" '.id = $id' <<< "$purchase")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$next_purchase" "$base/api/purchases")" = 201
+"${http[@]}" --fail "$base/api/purchases/orders/$direct_id" | jq -e 'length == 0'
+"${http[@]}" --fail "$base/api/purchases/$purchase_id" | jq -e '.subtotal == 70.25 and .lines[0].quantity == 1'

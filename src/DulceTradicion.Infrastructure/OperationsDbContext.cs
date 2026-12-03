@@ -13,6 +13,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<ClientPrice> ClientPrices => Set<ClientPrice>();
     public DbSet<SalesQuote> SalesQuotes => Set<SalesQuote>();
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<SupplierPurchase> SupplierPurchases => Set<SupplierPurchase>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -107,5 +108,22 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         orderLine.Property(x => x.ProductName).HasMaxLength(200);
         orderLine.Property(x => x.UnitPrice).HasPrecision(12, 2);
         orderLine.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+        var purchase = modelBuilder.Entity<SupplierPurchase>();
+        purchase.ToTable("supplier_purchases");
+        purchase.Property(x => x.Number).UseIdentityAlwaysColumn();
+        purchase.HasIndex(x => x.Number).IsUnique();
+        purchase.Property(x => x.SupplierName).HasMaxLength(200);
+        purchase.Property(x => x.SupplierReference).HasMaxLength(160);
+        purchase.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        purchase.HasOne(x => x.SalesOrder).WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        purchase.HasMany(x => x.Lines).WithOne().HasForeignKey("PurchaseId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+
+        var purchaseLine = modelBuilder.Entity<SupplierPurchaseLine>();
+        purchaseLine.ToTable("supplier_purchase_lines", table => table.HasCheckConstraint(
+            "CK_supplier_purchase_lines_amount", "\"Quantity\" BETWEEN 1 AND 100000 AND \"UnitCost\" > 0"));
+        purchaseLine.Property(x => x.UnitCost).HasPrecision(12, 2);
+        purchaseLine.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+        purchaseLine.HasIndex("PurchaseId", nameof(SupplierPurchaseLine.SalesOrderLineId)).IsUnique();
     }
 }

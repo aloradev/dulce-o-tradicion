@@ -49,5 +49,6 @@ app.MapCatalog();
 app.MapClientPrices();
 app.MapQuotes();
 app.MapOrders();
+app.MapPurchases();
 app.MapStaff();
 app.Run();

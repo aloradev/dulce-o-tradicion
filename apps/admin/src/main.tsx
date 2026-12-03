@@ -6,10 +6,11 @@ import { ProductCatalog } from './ProductCatalog'
 import { ClientPrices } from './ClientPrices'
 import { Quotes } from './Quotes'
 import { SalesOrders } from './SalesOrders'
+import { Purchases } from './Purchases'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'purchases' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
@@ -17,6 +18,7 @@ const navigation: { id: Section; label: string }[] = [
   { id: 'prices', label: 'Precios por cliente' },
   { id: 'quotes', label: 'Cotizaciones' },
   { id: 'orders', label: 'Pedidos de clientes' },
+  { id: 'purchases', label: 'Compras a proveedores' },
   { id: 'staff', label: 'Accesos del equipo' },
   { id: 'account', label: 'Mi cuenta' },
 ]
@@ -134,7 +136,7 @@ function App() {
   const administrator = session?.roles.includes('Admin')
   const purchasing = session?.roles.includes('Purchasing')
   const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' ||
-    (purchasing && (item.id === 'suppliers' || item.id === 'catalog')))
+    (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases')))
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
     purchasing ? 'suppliers' : 'account'
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
@@ -175,6 +177,7 @@ function App() {
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
           }} />}
           {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
+          {activeSection === 'purchases' && <Purchases onExpired={refresh} />}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
             <dl className="account-details">
