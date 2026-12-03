@@ -90,7 +90,7 @@ internal static class SessionAccess
         }).RequireAuthorization();
     }
 
-    private static async ValueTask<object?> CheckCsrf(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> CheckCsrf(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
     {
         var context = invocation.HttpContext;
         if (!await context.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(context))

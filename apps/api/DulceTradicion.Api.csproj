@@ -1,5 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup>  <UserSecretsId>7d703bc7-b367-4c3f-b65c-e8039ed20cad</UserSecretsId>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- The panel is served by UseStaticFiles and Vite replaces hashed assets on rebuild. -->
+    <DisableBuildCompression>true</DisableBuildCompression>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.8" PrivateAssets="all" />
     <ProjectReference Include="../../src/DulceTradicion.Infrastructure/DulceTradicion.Infrastructure.csproj" />

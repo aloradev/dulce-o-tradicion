@@ -41,7 +41,7 @@ To apply the reviewed migration to your configured development database, run:
 dotnet ef database update --project src/DulceTradicion.Infrastructure --startup-project apps/api -- --environment Development
 ~~~
 
-The first migration establishes the `dulce` schema. The StaffAccounts migration adds the internal user table. The API never applies migrations on startup.
+The first migration establishes the `dulce` schema. The StaffAccounts migration adds the internal user table, and Customers adds the client directory. The API never applies migrations on startup.
 
 ## Staff access in development
 

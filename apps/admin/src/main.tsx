@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { changeSession, readSession, type Session } from './session'
 import './style.css'
+import { Customers } from './Customers'
 
 const roleNames: Record<string, string> = {
   Admin: 'Administración', Assistant: 'Auxiliar', Purchasing: 'Compras', Delivery: 'Entregas',
@@ -13,13 +14,13 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [visible, setVisible] = useState(false)
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setError('')
     try { setSession(await readSession()) }
     catch { setSession(undefined); setError('No se pudo consultar la sesión. Revisa tu conexión.') }
-  }
+  }, [])
 
-  useEffect(() => { void refresh() }, [])
+  useEffect(() => { void refresh() }, [refresh])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -50,7 +51,7 @@ function App() {
       <div className="wordmark">Dulce <i>o</i><br/>Tradición<span>.</span></div>
       <div className="brandfoot">Administración</div>
     </aside>
-    <main className="flex items-center justify-center">
+    <main className={session?.roles.includes('Admin') ? 'admin-content' : 'flex items-center justify-center'}>
       <section className="card" aria-labelledby="title">
         <h1 id="title">{session === undefined ? 'Abriendo el panel' : session ? 'Mi cuenta' : 'Iniciar sesión'}</h1>
         {session === undefined ? <>
@@ -71,6 +72,7 @@ function App() {
           <button className="primary" disabled={busy}>{busy ? 'Un momento…' : session ? 'Cerrar sesión' : 'Entrar al panel'}</button>
         </form>}
       </section>
+      {session?.roles.includes('Admin') && <Customers onExpired={refresh} />}
     </main>
   </div>
 }

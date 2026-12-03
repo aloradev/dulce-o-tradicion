@@ -11,10 +11,15 @@ export async function readSession(): Promise<Session | null> {
   return response.json()
 }
 
-export async function changeSession(action: 'login' | 'logout', credentials?: { userName: string; password: string }) {
+export async function readCsrfToken(): Promise<string> {
   const csrf = await fetch('/api/auth/csrf', { cache: 'no-store' })
   if (!csrf.ok) throw new Error('No se pudo preparar la solicitud. Intenta de nuevo.')
   const { token } = await csrf.json()
+  return token
+}
+
+export async function changeSession(action: 'login' | 'logout', credentials?: { userName: string; password: string }) {
+  const token = await readCsrfToken()
   const response = await fetch('/api/auth/' + action, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
