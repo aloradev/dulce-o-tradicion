@@ -8,6 +8,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<CatalogProduct> Products => Set<CatalogProduct>();
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,5 +43,21 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         supplier.Property(x => x.Address).HasMaxLength(400);
         supplier.Property(x => x.Version).IsConcurrencyToken();
         supplier.HasIndex(x => new { x.LegalName, x.Id });
+
+        var category = modelBuilder.Entity<ProductCategory>();
+        category.ToTable("product_categories");
+        category.Property(x => x.Name).HasMaxLength(120);
+        category.Property(x => x.NormalizedName).HasMaxLength(120);
+        category.HasIndex(x => x.NormalizedName).IsUnique();
+        category.Property(x => x.Version).IsConcurrencyToken();
+
+        var product = modelBuilder.Entity<CatalogProduct>();
+        product.ToTable("products");
+        product.Property(x => x.Name).HasMaxLength(200);
+        product.Property(x => x.Sku).HasMaxLength(64);
+        product.HasIndex(x => x.Sku).IsUnique();
+        product.HasIndex(x => new { x.Name, x.Id });
+        product.Property(x => x.Version).IsConcurrencyToken();
+        product.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
     }
 }

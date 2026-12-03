@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { changeSession, readSession, type Session } from './session'
 import { BusinessDirectory } from './BusinessDirectory'
+import { ProductCatalog } from './ProductCatalog'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
+  { id: 'catalog', label: 'Productos y categorías' },
   { id: 'staff', label: 'Accesos del equipo' },
   { id: 'account', label: 'Mi cuenta' },
 ]
@@ -124,7 +126,7 @@ function App() {
   const administrator = session?.roles.includes('Admin')
   const purchasing = session?.roles.includes('Purchasing')
   const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' ||
-    (purchasing && item.id === 'suppliers'))
+    (purchasing && (item.id === 'suppliers' || item.id === 'catalog')))
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
     purchasing ? 'suppliers' : 'account'
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
@@ -156,6 +158,7 @@ function App() {
           {(activeSection === 'customers' || activeSection === 'suppliers') &&
             <BusinessDirectory key={activeSection} kind={activeSection} onExpired={refresh} />}
           {activeSection === 'staff' && <StaffAccess />}
+          {activeSection === 'catalog' && <ProductCatalog onExpired={refresh} />}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
             <dl className="account-details">

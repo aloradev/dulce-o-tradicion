@@ -62,6 +62,9 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .customer-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 48rem; }
 .customer-form input, .customer-form select { margin-top: .3rem; }
 .customer-form .checkbox, .customer-form .customer-actions, .customer-form > p { grid-column: 1 / -1; }
+.catalog-form-title { grid-column: 1 / -1; font-size: 1.2rem; font-weight: 650; }
+.catalog-tabs { margin-bottom: 1rem; }
+.catalog-filters { margin-block: 1rem; }
 .customer-form .checkbox { display: flex; align-items: center; gap: .5rem; }
 .customer-form .checkbox input { width: 1.5rem; min-height: 1.5rem; margin: 0; padding: 0; appearance: auto; }
 .account-details { display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; margin: 1rem 0; }

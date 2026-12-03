@@ -23,6 +23,44 @@ namespace DulceTradicion.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.CatalogProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Sku")
+                        .IsUnique();
+
+                    b.HasIndex("Name", "Id");
+
+                    b.ToTable("products", "dulce");
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -68,6 +106,34 @@ namespace DulceTradicion.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_customers_credit_days", "\"CreditDays\" BETWEEN 0 AND 365");
                         });
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.ProductCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("product_categories", "dulce");
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.StaffAccount", b =>
@@ -155,6 +221,17 @@ namespace DulceTradicion.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_suppliers_credit_days", "\"CreditDays\" BETWEEN 0 AND 365");
                         });
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.CatalogProduct", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.ProductCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
                 });
 #pragma warning restore 612, 618
         }

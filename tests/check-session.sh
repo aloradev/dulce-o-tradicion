@@ -63,6 +63,7 @@ token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204
 test "$(status "$base/api/customers")" = 403
 test "$(status "$base/api/suppliers")" = 403
+test "$(status "$base/api/catalog/products")" = 403
 test "$(status "$base/api/staff")" = 403
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 403
@@ -89,3 +90,16 @@ supplier_id=$(jq -er .id <<< "$saved")
 "${http[@]}" --fail "$base/api/suppliers?search=costa" | jq -e '.items | any(.tradeName == "Suministros Costa")'
 updated=$(jq -c '.active = false' <<< "$saved")
 "${http[@]}" --fail -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/suppliers/$supplier_id" | jq -e '.active == false'
+category='{"name":"Empaques de prueba"}'
+test "$(status --json "$category" "$base/api/catalog/categories")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$category" "$base/api/catalog/categories")" = 204
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$category" "$base/api/catalog/categories")" = 409
+category_id=$("${http[@]}" --fail "$base/api/catalog/categories" | jq -er '.[] | select(.name == "Empaques de prueba").id')
+product=$(jq -nc --arg id "$category_id" '{sku:"EM-01",name:"Bolsa de prueba",categoryId:$id,active:true}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$product" "$base/api/catalog/products")" = 204
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$product" "$base/api/catalog/products")" = 409
+saved=$("${http[@]}" --fail "$base/api/catalog/products?categoryId=$category_id&search=em-01" | jq -ec '.items[0] | select(.sku == "EM-01" and .categoryName == "Empaques de prueba")')
+product_id=$(jq -er .id <<< "$saved")
+updated=$(jq -c '.active = false' <<< "$saved")
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/catalog/products/$product_id")" = 204
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/catalog/products/$product_id")" = 409

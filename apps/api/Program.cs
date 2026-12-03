@@ -45,5 +45,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check 
 app.MapSession();
 app.MapCustomers();
 app.MapSuppliers();
+app.MapCatalog();
 app.MapStaff();
 app.Run();
