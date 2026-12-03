@@ -45,6 +45,17 @@ The first migration establishes the `dulce` schema. The StaffAccounts migration 
 
 ## Staff access in development
 
+To open the staff panel, build the React app first (Node.js 22.12+ or 24 LTS):
+
+~~~sh
+cd apps/admin
+npm ci
+npm run build
+cd ../..
+~~~
+
+Start the API with F5 in Visual Studio or run `dotnet run --project apps/api --launch-profile DulceTradicion.Api`. The panel is available at https://localhost:58785/admin/.
+
 Apply the migrations above to the development database. In Visual Studio, open Manage User Secrets for the API and add `DevAdmin:UserName` and `DevAdmin:Password` alongside the connection setting. Use a unique password with at least 12 characters including uppercase, lowercase, digit and punctuation. From the solution root run:
 
 ~~~sh

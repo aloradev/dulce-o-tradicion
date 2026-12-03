@@ -5,6 +5,7 @@ obj/
 !.env.example
 node_modules/
 dist/
+apps/api/wwwroot/admin/
 .vs/
 uploads/
 exports/

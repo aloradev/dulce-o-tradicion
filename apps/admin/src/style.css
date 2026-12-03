@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root { font-family: "Segoe UI", sans-serif; color: #23382c; background: #fbf8f0; }
+* { box-sizing: border-box; }
+.layout { min-height: 100svh; display: grid; grid-template-columns: minmax(280px, 42%) 1fr; }
+.brand { color: #f9eed8; background: #204637; padding: clamp(2rem,6vw,6rem); display: flex; flex-direction: column; justify-content: center; position: relative; border-right: 8px solid #ca915a; }
+.wordmark { font: 500 clamp(3.5rem,6.4vw,7rem)/.94 Georgia, serif; letter-spacing: -.065em; }
+.wordmark i,.wordmark span { color: #e8bf89; }
+.tile { width: 68px; height: 68px; margin-bottom: 32px; border: 1px solid #deb887; background: repeating-radial-gradient(ellipse at 0 100%, transparent 0 8px,#deb887 9px 10px, transparent 11px 15px); }
+.brandfoot { position: absolute; bottom: 2.5rem; font-size: .84rem; letter-spacing: .12em; text-transform: uppercase; }
+main { padding: 3rem 1.5rem; }
+.card { width: min(100%, 370px); }
+h1 { font: 500 clamp(2.2rem,4vw,3.6rem)/1.08 Georgia, serif; letter-spacing: -.05em; margin-bottom: 2.25rem; }
+label,dt { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .45rem; }
+input { width: 100%; min-height: 48px; background: #fffdf8; border: 1px solid #899385; padding: .7rem .85rem; border-radius: 5px; font: inherit; }
+input + label,dd + dt { margin-top: 1.1rem; }
+.password { position: relative; }
+.password input { padding-right: 5rem; }
+button { cursor: pointer; background: #204637; color: white; padding: .85rem 1.2rem; border-radius: 5px; font-weight: 600; }
+button:disabled { opacity: .65; cursor: wait; }
+.primary { width: 100%; margin-top: 1.8rem; }
+.reveal { position: absolute; right: 2px; top: 2px; bottom: 2px; padding: 0 .8rem; background: transparent; color: #315c49; font-size: .85rem; }
+:focus-visible { outline: 3px solid #996323; outline-offset: 2px; }
+[role=alert] { color: #943c2a; margin: 1rem 0; }
+@media(max-width: 700px) {
+  .layout { display: flex; flex-direction: column; }
+  .brand { padding: 1.4rem; flex-direction: row; align-items: center; justify-content: flex-start; gap: 1rem; border-right: 0; border-bottom: 4px solid #ca915a; }
+  .tile { width: 40px; height: 40px; margin: 0; }
+  .wordmark { font-size: 2rem; }
+  .wordmark br { display: none; }
+  .wordmark i { margin-right: .15em; }
+  .brandfoot { display: none; }
+}

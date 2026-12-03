@@ -24,6 +24,14 @@ jobs:
       ConnectionStrings__Dulce: Host=127.0.0.1;Database=dulce_ci;Username=postgres
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build staff panel
+        working-directory: apps/admin
+        run: |
+          npm ci
+          npm run build
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
