@@ -46,5 +46,6 @@ app.MapSession();
 app.MapCustomers();
 app.MapSuppliers();
 app.MapCatalog();
+app.MapClientPrices();
 app.MapStaff();
 app.Run();

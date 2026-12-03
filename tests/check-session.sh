@@ -103,3 +103,18 @@ product_id=$(jq -er .id <<< "$saved")
 updated=$(jq -c '.active = false' <<< "$saved")
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/catalog/products/$product_id")" = 204
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$updated" "$base/api/catalog/products/$product_id")" = 409
+test "$(status "$base/api/client-prices?customerId=$customer_id")" = 403
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$payload" "$base/api/auth/login")" = 204
+token=$(csrf)
+current=$("${http[@]}" --fail "$base/api/catalog/products?search=em-01" | jq -ec '.items[0]')
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$(jq -c '.active = true' <<< "$current")" "$base/api/catalog/products/$product_id")" = 204
+price=$(jq -nc --arg customer "$customer_id" --arg product "$product_id" '{customerId:$customer,productId:$product,unitPrice:125.50}')
+test "$(status --json "$price" "$base/api/client-prices")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$price" "$base/api/client-prices")" = 204
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$price" "$base/api/client-prices")" = 409
+version=$("${http[@]}" --fail "$base/api/client-prices?customerId=$customer_id" | jq -er '.items[0] | select(.unitPrice == 125.5).version')
+updated_price=$(jq -c --arg version "$version" '.version = $version | .unitPrice = 130' <<< "$price")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$updated_price" "$base/api/client-prices")" = 204
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$updated_price" "$base/api/client-prices")" = 409

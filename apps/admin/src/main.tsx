@@ -3,14 +3,16 @@ import { createRoot } from 'react-dom/client'
 import { changeSession, readSession, type Session } from './session'
 import { BusinessDirectory } from './BusinessDirectory'
 import { ProductCatalog } from './ProductCatalog'
+import { ClientPrices } from './ClientPrices'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
   { id: 'catalog', label: 'Productos y categorías' },
+  { id: 'prices', label: 'Precios por cliente' },
   { id: 'staff', label: 'Accesos del equipo' },
   { id: 'account', label: 'Mi cuenta' },
 ]
@@ -159,6 +161,7 @@ function App() {
             <BusinessDirectory key={activeSection} kind={activeSection} onExpired={refresh} />}
           {activeSection === 'staff' && <StaffAccess />}
           {activeSection === 'catalog' && <ProductCatalog onExpired={refresh} />}
+          {activeSection === 'prices' && <ClientPrices onExpired={refresh} />}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
             <dl className="account-details">

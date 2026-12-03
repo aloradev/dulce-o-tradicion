@@ -61,6 +61,32 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.ToTable("products", "dulce");
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.ClientPrice", b =>
+                {
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CustomerId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("client_prices", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_client_prices_positive", "\"UnitPrice\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -232,6 +258,25 @@ namespace DulceTradicion.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.ClientPrice", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.CatalogProduct", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Product");
                 });
 #pragma warning restore 612, 618
         }

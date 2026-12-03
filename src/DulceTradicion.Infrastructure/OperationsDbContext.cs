@@ -10,6 +10,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<CatalogProduct> Products => Set<CatalogProduct>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<ClientPrice> ClientPrices => Set<ClientPrice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,5 +60,14 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         product.HasIndex(x => new { x.Name, x.Id });
         product.Property(x => x.Version).IsConcurrencyToken();
         product.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+
+        var clientPrice = modelBuilder.Entity<ClientPrice>();
+        clientPrice.ToTable("client_prices", table =>
+            table.HasCheckConstraint("CK_client_prices_positive", "\"UnitPrice\" > 0"));
+        clientPrice.HasKey(x => new { x.CustomerId, x.ProductId });
+        clientPrice.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        clientPrice.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        clientPrice.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        clientPrice.Property(x => x.Version).IsConcurrencyToken();
     }
 }
