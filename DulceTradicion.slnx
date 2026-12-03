@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/DulceTradicion.Domain/DulceTradicion.Domain.csproj" />
+  <Project Path="src/DulceTradicion.Application/DulceTradicion.Application.csproj" />
+  <Project Path="src/DulceTradicion.Infrastructure/DulceTradicion.Infrastructure.csproj" />
+  <Project Path="apps/api/DulceTradicion.Api.csproj" />
+  <Project Path="tests/DulceTradicion.UnitTests/DulceTradicion.UnitTests.csproj" />
+  <Project Path="tests/DulceTradicion.IntegrationTests/DulceTradicion.IntegrationTests.csproj" />
+</Solution>
