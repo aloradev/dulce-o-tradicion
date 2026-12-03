@@ -4,20 +4,21 @@ import { readCsrfToken } from './session'
 
 type QuoteRow = { id: string; number: number; customerName: string; confirmedAt: string | null; subtotal: number }
 type Line = { productId: string; productName: string; sku: string; quantity: number; unitPrice: number }
-type Quote = QuoteRow & { customerId: string; version: string; notes: string | null; lines: Line[] }
+type Quote = QuoteRow & { customerId: string; version: string; notes: string | null; lines: Line[]; orderId?: string | null }
 type CustomerOption = { id: string; legalName: string; tradeName: string | null; active: boolean }
 type PricedProduct = { id: string; productName: string; sku: string; unitPrice: number; active: boolean }
 type Page = { items: QuoteRow[]; hasNext: boolean }
 const endpoint = '/api/quotes'
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', currencyDisplay: 'code' })
 
-export function Quotes({ onExpired }: { onExpired: () => Promise<void> }) {
+export function Quotes({ onExpired, onOrder }: { onExpired: () => Promise<void>; onOrder: (id: string) => void }) {
   const [query, setQuery] = useState({ page: 1 })
   const [rows, setRows] = useState<Page>()
   const [quote, setQuote] = useState<Quote>()
   const [choosingCustomer, setChoosingCustomer] = useState(false)
   const [choosingProduct, setChoosingProduct] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [creatingOrder, setCreatingOrder] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -64,6 +65,7 @@ export function Quotes({ onExpired }: { onExpired: () => Promise<void> }) {
     setChoosingCustomer(false)
     setChoosingProduct(false)
     setConfirming(false)
+    setCreatingOrder(false)
     setDirty(false)
     setError('')
     setNotice('')
@@ -122,6 +124,28 @@ export function Quotes({ onExpired }: { onExpired: () => Promise<void> }) {
     void persist('save')
   }
 
+  async function createOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!quote?.confirmedAt || busy) return
+    const customerReference = new FormData(event.currentTarget).get('customerReference')
+    setBusy(true)
+    setError('')
+    try {
+      const token = await readCsrfToken()
+      const response = await fetch('/api/orders/from-quote/' + quote.id, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+        body: JSON.stringify({ customerReference }),
+      })
+      if (response.status === 401) return await onExpired()
+      if (!response.ok) throw new Error('No se pudo generar el pedido. Vuelve a abrir la cotización e intenta de nuevo.')
+      const order: { id: string } = await response.json()
+      onOrder(order.id)
+    } catch (cause) {
+      setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'Revisa tu conexión e intenta de nuevo.')
+    } finally { setBusy(false) }
+  }
+
   return <section className="customer-panel" aria-labelledby="quotes-title">
     <h1 id="quotes-title" ref={title} tabIndex={-1}>Cotizaciones</h1>
     {notice && <p role="status">{notice}</p>}
@@ -142,6 +166,16 @@ export function Quotes({ onExpired }: { onExpired: () => Promise<void> }) {
         <button className="secondary" disabled={busy} onClick={backToList}>Volver a cotizaciones</button>
       </div>
       <p>{quote.confirmedAt ? 'Confirmada' : 'Borrador'}</p>
+      {quote.confirmedAt && (quote.orderId ?
+        <button onClick={() => onOrder(quote.orderId!)}>Ver pedido</button> :
+        creatingOrder ? <form className="customer-form catalog-filters" onSubmit={createOrder}>
+          <label>Referencia del cliente (opcional)<input name="customerReference" autoFocus maxLength={160}/></label>
+          <div className="customer-actions">
+            <button disabled={busy}>{busy ? 'Generando pedido…' : 'Crear pedido'}</button>
+            <button className="secondary" type="button" disabled={busy}
+              onClick={() => { setCreatingOrder(false); focusTitle() }}>Cancelar</button>
+          </div>
+        </form> : <button onClick={() => setCreatingOrder(true)}>Generar pedido</button>)}
       {choosingProduct ? <>
         <Picker<PricedProduct> label="Buscar producto por nombre o SKU"
           path={'/api/client-prices?customerId=' + quote.customerId} onExpired={onExpired}

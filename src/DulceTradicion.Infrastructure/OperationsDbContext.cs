@@ -12,6 +12,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<ClientPrice> ClientPrices => Set<ClientPrice>();
     public DbSet<SalesQuote> SalesQuotes => Set<SalesQuote>();
+    public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -88,5 +89,23 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         line.Property(x => x.ProductName).HasMaxLength(200);
         line.Property(x => x.UnitPrice).HasPrecision(12, 2);
         line.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+        var order = modelBuilder.Entity<SalesOrder>();
+        order.ToTable("sales_orders");
+        order.Property(x => x.Number).UseIdentityAlwaysColumn();
+        order.HasIndex(x => x.Number).IsUnique();
+        order.Property(x => x.CustomerName).HasMaxLength(200);
+        order.Property(x => x.CustomerReference).HasMaxLength(160);
+        order.HasOne<SalesQuote>().WithOne().HasForeignKey<SalesOrder>(x => x.QuoteId).OnDelete(DeleteBehavior.Restrict);
+        order.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        order.HasMany(x => x.Lines).WithOne().HasForeignKey("OrderId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+
+        var orderLine = modelBuilder.Entity<SalesOrderLine>();
+        orderLine.ToTable("sales_order_lines", table =>
+            table.HasCheckConstraint("CK_sales_order_lines_amount", "\"Quantity\" BETWEEN 1 AND 100000 AND \"UnitPrice\" > 0"));
+        orderLine.Property(x => x.Sku).HasMaxLength(64);
+        orderLine.Property(x => x.ProductName).HasMaxLength(200);
+        orderLine.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        orderLine.HasOne<CatalogProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 }

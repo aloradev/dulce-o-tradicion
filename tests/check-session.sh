@@ -64,6 +64,7 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/
 test "$(status "$base/api/customers")" = 403
 test "$(status "$base/api/suppliers")" = 403
 test "$(status "$base/api/catalog/products")" = 403
+test "$(status "$base/api/orders")" = 403
 test "$(status "$base/api/staff")" = 403
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$staff_payload" "$base/api/staff")" = 403
@@ -128,7 +129,17 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$new_price" "$base/api/client-p
 edited=$(jq -c --arg version "$(jq -er .version <<< "$draft")" '.version = $version | .lines[0].quantity = 3' <<< "$quote")
 draft=$("${http[@]}" --fail -X PUT -H "X-CSRF-TOKEN: $token" --json "$edited" "$base/api/quotes/$quote_id" | jq -ec 'select(.subtotal == 390 and .lines[0].unitPrice == 130)')
 confirmation=$(jq -c '{version}' <<< "$draft")
+test "$(status -H "X-CSRF-TOKEN: $token" --json '{}' "$base/api/orders/from-quote/$quote_id")" = 409
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$confirmation" "$base/api/quotes/$quote_id/confirm")" = 200
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$confirmation" "$base/api/quotes/$quote_id/confirm")" = 200
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$edited" "$base/api/quotes/$quote_id")" = 409
 "${http[@]}" --fail "$base/api/quotes/$quote_id" | jq -e '.confirmedAt != null and .subtotal == 390'
+order_input='{"customerReference":"OC-PRUEBA-01"}'
+test "$(status --json "$order_input" "$base/api/orders/from-quote/$quote_id")" = 400
+order=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" --json "$order_input" "$base/api/orders/from-quote/$quote_id")
+order_id=$(jq -er .id <<< "$order")
+repeated=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" --json "$order_input" "$base/api/orders/from-quote/$quote_id")
+test "$(jq -er .id <<< "$repeated")" = "$order_id"
+"${http[@]}" --fail "$base/api/orders/$order_id" | jq -e '.subtotal == 390 and .lines[0].unitPrice == 130 and .customerReference == "OC-PRUEBA-01"'
+"${http[@]}" --fail "$base/api/orders?search=oc-prueba" | jq -e --arg id "$order_id" '.items | length == 1 and .[0].id == $id'
+"${http[@]}" --fail "$base/api/quotes/$quote_id" | jq -e --arg id "$order_id" '.orderId == $id'

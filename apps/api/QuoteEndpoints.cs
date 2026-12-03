@@ -32,7 +32,10 @@ internal static class QuoteEndpoints
     private static async Task<IResult> Get(Guid id, OperationsDbContext db, CancellationToken ct)
     {
         var quote = await db.SalesQuotes.AsNoTracking().Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == id, ct);
-        return quote is null ? Results.NotFound() : Results.Ok(Details(quote));
+        if (quote is null) return Results.NotFound();
+        var orderId = await db.SalesOrders.AsNoTracking().Where(x => x.QuoteId == id)
+            .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
+        return Results.Ok(Details(quote, orderId));
     }
 
     private static async Task<IResult> Save(Guid? id, QuoteInput input, OperationsDbContext db, CancellationToken ct)
@@ -108,9 +111,10 @@ internal static class QuoteEndpoints
         return Results.Ok(new { quote.ConfirmedAt, quote.Version });
     }
 
-    private static object Details(SalesQuote x) => new
+    private static object Details(SalesQuote x, Guid? orderId = null) => new
     {
         x.Id, x.Number, x.CustomerId, x.CustomerName, x.CreatedAt, x.ConfirmedAt, x.Notes, x.Version,
+        OrderId = orderId,
         Lines = x.Lines.OrderBy(line => line.ProductName).ThenBy(line => line.ProductId)
             .Select(line => new { line.ProductId, line.Sku, line.ProductName, line.Quantity, line.UnitPrice }),
         Subtotal = x.Lines.Sum(line => line.Quantity * line.UnitPrice)

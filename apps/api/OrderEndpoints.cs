@@ -1,0 +1,90 @@
+using DulceTradicion.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace DulceTradicion.Api;
+
+internal static class OrderEndpoints
+{
+    internal static void MapOrders(this WebApplication app)
+    {
+        var orders = app.MapGroup("/api/orders").RequireAuthorization(nameof(StaffRole.Admin));
+        orders.MapGet("", ListAsync);
+        orders.MapGet("/{id:guid}", GetAsync);
+        orders.MapPost("/from-quote/{quoteId:guid}", CreateFromQuoteAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
+    }
+
+    private static async Task<IResult> ListAsync(int? page, string? search, OperationsDbContext db, CancellationToken ct)
+    {
+        const int pageSize = 20;
+        var currentPage = page ?? 1;
+        if (currentPage is < 1 or > int.MaxValue / pageSize || search?.Length > 160) return Results.BadRequest();
+        var query = db.SalesOrders.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var like = "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var number = long.TryParse(term, out var parsed) ? parsed : 0;
+            query = query.Where(x => x.Number == number || EF.Functions.ILike(x.CustomerName, like, "\\") ||
+                (x.CustomerReference != null && EF.Functions.ILike(x.CustomerReference, like, "\\")));
+        }
+        var rows = await query.OrderByDescending(x => x.Number).Skip((currentPage - 1) * pageSize).Take(pageSize + 1)
+            .Select(x => new { x.Id, x.Number, x.CustomerName, x.CustomerReference, x.CreatedAt,
+                Subtotal = x.Lines.Sum(line => line.Quantity * line.UnitPrice) }).ToListAsync(ct);
+        return Results.Ok(new { items = rows.Take(pageSize), hasNext = rows.Count > pageSize });
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, OperationsDbContext db, CancellationToken ct)
+    {
+        var order = await db.SalesOrders.AsNoTracking().Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (order is null) return Results.NotFound();
+        var quoteNumber = await db.SalesQuotes.Where(x => x.Id == order.QuoteId).Select(x => (long?)x.Number).SingleOrDefaultAsync(ct);
+        return Results.Ok(new
+        {
+            order.Id, order.Number, order.CustomerName, order.CustomerReference, order.CreatedAt, QuoteNumber = quoteNumber,
+            Lines = order.Lines.OrderBy(x => x.ProductName).ThenBy(x => x.ProductId)
+                .Select(x => new { x.ProductId, x.ProductName, x.Sku, x.Quantity, x.UnitPrice }),
+            Subtotal = order.Lines.Sum(x => x.Quantity * x.UnitPrice)
+        });
+    }
+
+    private static async Task<IResult> CreateFromQuoteAsync(Guid quoteId, OrderInput input, OperationsDbContext db, CancellationToken ct)
+    {
+        var reference = string.IsNullOrWhiteSpace(input.CustomerReference) ? null : input.CustomerReference.Trim();
+        if (reference?.Length > 160)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["customerReference"] = ["Captura una referencia de hasta 160 caracteres."] });
+        var existing = await FindByQuoteAsync(quoteId, db, ct);
+        if (existing is not null) return Results.Ok(existing);
+        var quote = await db.SalesQuotes.AsNoTracking().Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == quoteId, ct);
+        if (quote is null) return Results.NotFound();
+        if (!quote.ConfirmedAt.HasValue || quote.Lines.Count == 0)
+            return Results.Conflict(new { message = "Confirma la cotización antes de generar el pedido." });
+        var order = new SalesOrder
+        {
+            QuoteId = quote.Id, CustomerId = quote.CustomerId,
+            CustomerName = quote.CustomerName, CustomerReference = reference
+        };
+        order.Lines.AddRange(quote.Lines.Select(line => new SalesOrderLine
+        {
+            ProductId = line.ProductId, Sku = line.Sku, ProductName = line.ProductName,
+            Quantity = line.Quantity, UnitPrice = line.UnitPrice
+        }));
+        db.SalesOrders.Add(order);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_sales_orders_QuoteId" })
+        {
+            var concurrent = await FindByQuoteAsync(quoteId, db, ct);
+            if (concurrent is null) throw;
+            return Results.Ok(concurrent);
+        }
+        return Results.Created($"/api/orders/{order.Id}", new OrderLink(order.Id, order.Number));
+    }
+
+    private static Task<OrderLink?> FindByQuoteAsync(Guid quoteId, OperationsDbContext db, CancellationToken ct) =>
+        db.SalesOrders.AsNoTracking().Where(x => x.QuoteId == quoteId)
+            .Select(x => new OrderLink(x.Id, x.Number)).SingleOrDefaultAsync(ct);
+
+    internal sealed record OrderInput(string? CustomerReference);
+    private sealed record OrderLink(Guid Id, long Number);
+}
