@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { DirectOrderForm } from './DirectOrderForm'
 
 type OrderRow = {
   id: string
@@ -23,6 +24,8 @@ export function SalesOrders({ initialId, onExpired }: {
 }) {
   const [query, setQuery] = useState({ search: '', page: 1 })
   const [selectedId, setSelectedId] = useState(initialId)
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState('')
   const [rows, setRows] = useState<OrderPage>()
   const [order, setOrder] = useState<Order>()
   const [loading, setLoading] = useState(true)
@@ -50,6 +53,7 @@ export function SalesOrders({ initialId, onExpired }: {
   }, [query, selectedId, onExpired])
 
   function select(id: string | null) {
+    setNotice('')
     setSelectedId(id)
     setOrder(undefined)
     setError('')
@@ -63,14 +67,30 @@ export function SalesOrders({ initialId, onExpired }: {
   }
 
   return <section className="customer-panel" aria-labelledby="orders-title">
-    <h1 id="orders-title" ref={heading} tabIndex={-1}>{selectedId && order ? 'Pedido ' + order.number : 'Pedidos de clientes'}</h1>
+    <h1 id="orders-title" ref={heading} tabIndex={-1}>{creating ? 'Nuevo pedido' :
+      selectedId && order ? 'Pedido ' + order.number : 'Pedidos de clientes'}</h1>
+    {notice && <p role="status">{notice}</p>}
+    {creating ? <DirectOrderForm onExpired={onExpired} onCancel={() => {
+      setCreating(false)
+      requestAnimationFrame(() => heading.current?.focus())
+    }} onCreated={id => {
+      setCreating(false)
+      select(id)
+      setNotice('Pedido registrado.')
+    }}/> : <>
     {selectedId ? <button className="secondary" onClick={() => select(null)}>Volver a pedidos</button> :
-      <form className="customer-actions" onSubmit={search}>
-        <label className="price-search">Buscar por folio, cliente o referencia
-          <input type="search" name="search" defaultValue={query.search} maxLength={160}/>
-        </label>
-        <button>Buscar</button>
-      </form>}
+      <div className="customer-actions catalog-tabs">
+        <form className="customer-actions" onSubmit={search}>
+          <label className="price-search">Buscar por folio, cliente o referencia
+            <input type="search" name="search" defaultValue={query.search} maxLength={160}/>
+          </label>
+          <button>Buscar</button>
+        </form>
+        <button onClick={() => {
+          setCreating(true)
+          requestAnimationFrame(() => heading.current?.focus())
+        }}>Nuevo pedido</button>
+      </div>}
     {loading ? <p role="status">Cargando {selectedId ? 'pedido' : 'pedidos'}…</p> : error ? <>
       <p role="alert">{error}</p>
       <button onClick={() => setQuery({ ...query })}>Reintentar</button>
@@ -90,7 +110,7 @@ export function SalesOrders({ initialId, onExpired }: {
       <p className="quote-total">Subtotal {money.format(order.subtotal)}</p>
     </> : rows && <>
       {rows.items.length === 0 ? <p role="status">{query.search ? 'No se encontraron pedidos.' :
-        'Aún no hay pedidos. Puedes generar uno desde una cotización confirmada.'}</p> :
+        'Aún no hay pedidos.'}</p> :
         <ul className="customer-list">{rows.items.map(row => <li key={row.id}>
           <div><strong>{row.number} · {row.customerName}</strong>
             <p>{date.format(new Date(row.createdAt))} · {money.format(row.subtotal)}
@@ -103,6 +123,7 @@ export function SalesOrders({ initialId, onExpired }: {
         <span aria-live="polite">Página {query.page}</span>
         <button className="secondary" disabled={!rows.hasNext} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Siguiente</button>
       </nav>}
+    </>}
     </>}
   </section>
 }

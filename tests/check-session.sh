@@ -143,3 +143,16 @@ test "$(jq -er .id <<< "$repeated")" = "$order_id"
 "${http[@]}" --fail "$base/api/orders/$order_id" | jq -e '.subtotal == 390 and .lines[0].unitPrice == 130 and .customerReference == "OC-PRUEBA-01"'
 "${http[@]}" --fail "$base/api/orders?search=oc-prueba" | jq -e --arg id "$order_id" '.items | length == 1 and .[0].id == $id'
 "${http[@]}" --fail "$base/api/quotes/$quote_id" | jq -e --arg id "$order_id" '.orderId == $id'
+
+direct_id=$(cat /proc/sys/kernel/random/uuid)
+direct=$(jq -nc --arg id "$direct_id" --arg customer "$customer_id" --arg product "$product_id" \
+  '{id:$id,customerId:$customer,lines:[{productId:$product,quantity:2,unitPrice:150}]}')
+test "$(status --json "$direct" "$base/api/orders")" = 400
+old_price=$(jq -c '.lines[0].unitPrice = 130' <<< "$direct")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$old_price" "$base/api/orders")" = 409
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$direct" "$base/api/orders")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$direct" "$base/api/orders")" = 200
+changed_order=$(jq -c '.lines[0].quantity = 3' <<< "$direct")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_order" "$base/api/orders")" = 409
+"${http[@]}" --fail "$base/api/orders/$direct_id" |
+  jq -e '.quoteNumber == null and .customerReference == null and .subtotal == 300 and .lines[0].quantity == 2'
