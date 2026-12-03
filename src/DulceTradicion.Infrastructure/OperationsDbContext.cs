@@ -14,6 +14,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<SalesQuote> SalesQuotes => Set<SalesQuote>();
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
     public DbSet<SupplierPurchase> SupplierPurchases => Set<SupplierPurchase>();
+    public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -125,5 +126,21 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         purchaseLine.Property(x => x.UnitCost).HasPrecision(12, 2);
         purchaseLine.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
         purchaseLine.HasIndex("PurchaseId", nameof(SupplierPurchaseLine.SalesOrderLineId)).IsUnique();
+
+        var receipt = modelBuilder.Entity<PurchaseReceipt>();
+        receipt.ToTable("purchase_receipts");
+        receipt.Property(x => x.Number).UseIdentityAlwaysColumn();
+        receipt.HasIndex(x => x.Number).IsUnique();
+        receipt.HasIndex(x => new { x.PurchaseId, x.Number });
+        receipt.Property(x => x.Reference).HasMaxLength(160);
+        receipt.HasOne<SupplierPurchase>().WithMany().HasForeignKey(x => x.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+        receipt.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.ReceivedById).OnDelete(DeleteBehavior.Restrict);
+        receipt.HasMany(x => x.Lines).WithOne().HasForeignKey("ReceiptId").IsRequired().OnDelete(DeleteBehavior.Cascade);
+
+        var receiptLine = modelBuilder.Entity<PurchaseReceiptLine>();
+        receiptLine.ToTable("purchase_receipt_lines", table =>
+            table.HasCheckConstraint("CK_purchase_receipt_lines_quantity", "\"Quantity\" BETWEEN 1 AND 100000"));
+        receiptLine.HasKey("ReceiptId", nameof(PurchaseReceiptLine.PurchaseLineId));
+        receiptLine.HasOne(x => x.PurchaseLine).WithMany().HasForeignKey(x => x.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
     }
 }

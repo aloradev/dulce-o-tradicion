@@ -18,6 +18,7 @@ internal static class PurchaseEndpoints
         group.MapGet("/orders", ListOrdersAsync);
         group.MapGet("/orders/{id:guid}", PendingAsync);
         group.MapPost("", CreateAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
+        ReceiptEndpoints.Map(group);
     }
 
     private static async Task<IResult> ListAsync(int? page, OperationsDbContext db, CancellationToken ct)
@@ -65,12 +66,14 @@ internal static class PurchaseEndpoints
             .Include(x => x.SalesOrder).Include(x => x.Lines).ThenInclude(line => line.SalesOrderLine)
             .SingleOrDefaultAsync(x => x.Id == id, ct);
         if (purchase is null) return Results.NotFound();
+        var received = await ReceiptEndpoints.ReceivedAsync(db, purchase.Lines.Select(line => line.Id).ToArray(), ct);
         return Results.Ok(new
         {
             purchase.Id, purchase.Number, purchase.SupplierName, purchase.SupplierReference, purchase.CreatedAt,
             OrderNumber = purchase.SalesOrder.Number,
             Lines = purchase.Lines.OrderBy(line => line.SalesOrderLine.ProductName).ThenBy(line => line.Id)
-                .Select(line => new { line.Id, line.SalesOrderLine.Sku, line.SalesOrderLine.ProductName, line.Quantity, line.UnitCost }),
+                .Select(line => new { line.Id, line.SalesOrderLine.Sku, line.SalesOrderLine.ProductName, line.Quantity, line.UnitCost,
+                    Received = received.GetValueOrDefault(line.Id) }),
             Subtotal = purchase.Lines.Sum(line => line.Quantity * line.UnitCost)
         });
     }

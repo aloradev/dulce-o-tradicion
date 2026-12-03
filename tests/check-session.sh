@@ -146,16 +146,16 @@ test "$(jq -er .id <<< "$repeated")" = "$order_id"
 
 direct_id=$(cat /proc/sys/kernel/random/uuid)
 direct=$(jq -nc --arg id "$direct_id" --arg customer "$customer_id" --arg product "$product_id" \
-  '{id:$id,customerId:$customer,lines:[{productId:$product,quantity:2,unitPrice:150}]}')
+  '{id:$id,customerId:$customer,lines:[{productId:$product,quantity:3,unitPrice:150}]}')
 test "$(status --json "$direct" "$base/api/orders")" = 400
 old_price=$(jq -c '.lines[0].unitPrice = 130' <<< "$direct")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$old_price" "$base/api/orders")" = 409
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$direct" "$base/api/orders")" = 201
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$direct" "$base/api/orders")" = 200
-changed_order=$(jq -c '.lines[0].quantity = 3' <<< "$direct")
+changed_order=$(jq -c '.lines[0].quantity = 4' <<< "$direct")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_order" "$base/api/orders")" = 409
 "${http[@]}" --fail "$base/api/orders/$direct_id" |
-  jq -e '.quoteNumber == null and .customerReference == null and .subtotal == 300 and .lines[0].quantity == 2'
+  jq -e '.quoteNumber == null and .customerReference == null and .subtotal == 450 and .lines[0].quantity == 3'
 
 supplier_for_purchase=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" \
   --json '{"legalName":"Proveedor de compras","active":true}' "$base/api/suppliers" | jq -er .id)
@@ -164,17 +164,33 @@ token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchasing_login" "$base/api/auth/login")" = 204
 token=$(csrf)
 line_id=$("${http[@]}" --fail "$base/api/purchases/orders/$direct_id" |
-  jq -er '.[0] | select(.pending == 2 and (has("unitPrice") | not)).id')
+  jq -er '.[0] | select(.pending == 3 and (has("unitPrice") | not)).id')
 purchase_id=$(cat /proc/sys/kernel/random/uuid)
 purchase=$(jq -nc --arg id "$purchase_id" --arg supplier "$supplier_for_purchase" --arg order "$direct_id" --arg line "$line_id" \
-  '{id:$id,supplierId:$supplier,salesOrderId:$order,lines:[{salesOrderLineId:$line,quantity:1,unitCost:70.25}]}')
+  '{id:$id,supplierId:$supplier,salesOrderId:$order,lines:[{salesOrderLineId:$line,quantity:2,unitCost:70.25}]}')
 test "$(status --json "$purchase" "$base/api/purchases")" = 400
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchase" "$base/api/purchases")" = 201
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$purchase" "$base/api/purchases")" = 200
 next_id=$(cat /proc/sys/kernel/random/uuid)
 excess=$(jq -c --arg id "$next_id" '.id = $id | .lines[0].quantity = 2' <<< "$purchase")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$excess" "$base/api/purchases")" = 409
-next_purchase=$(jq -c --arg id "$next_id" '.id = $id' <<< "$purchase")
+next_purchase=$(jq -c --arg id "$next_id" '.id = $id | .lines[0].quantity = 1' <<< "$purchase")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$next_purchase" "$base/api/purchases")" = 201
 "${http[@]}" --fail "$base/api/purchases/orders/$direct_id" | jq -e 'length == 0'
-"${http[@]}" --fail "$base/api/purchases/$purchase_id" | jq -e '.subtotal == 70.25 and .lines[0].quantity == 1'
+purchase_line_id=$("${http[@]}" --fail "$base/api/purchases/$purchase_id" |
+  jq -er 'select(.subtotal == 140.50) | .lines[0] | select(.quantity == 2 and .received == 0).id')
+receipt_id=$(cat /proc/sys/kernel/random/uuid)
+receipt=$(jq -nc --arg id "$receipt_id" --arg line "$purchase_line_id" \
+  '{id:$id,reference:"REM-01",lines:[{purchaseLineId:$line,quantity:1}]}')
+receipt_url="$base/api/purchases/$purchase_id/receipts"
+test "$(status --json "$receipt" "$receipt_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$receipt" "$receipt_url")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$receipt" "$receipt_url")" = 200
+"${http[@]}" --fail "$base/api/purchases/$purchase_id" | jq -e '.lines[0].received == 1'
+next_receipt_id=$(cat /proc/sys/kernel/random/uuid)
+excess_receipt=$(jq -c --arg id "$next_receipt_id" '.id = $id | .lines[0].quantity = 2' <<< "$receipt")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$excess_receipt" "$receipt_url")" = 409
+next_receipt=$(jq -c --arg id "$next_receipt_id" '.id = $id | .reference = null' <<< "$receipt")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$next_receipt" "$receipt_url")" = 201
+"${http[@]}" --fail "$receipt_url" | jq -e '(.items | length) == 2 and .items[1].reference == "REM-01"'
+"${http[@]}" --fail "$base/api/purchases/$purchase_id" | jq -e '.lines[0].received == 2'

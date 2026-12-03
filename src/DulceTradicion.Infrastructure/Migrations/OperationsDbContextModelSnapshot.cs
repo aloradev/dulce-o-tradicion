@@ -162,6 +162,64 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.ToTable("product_categories", "dulce");
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Number"));
+
+                    b.Property<Guid>("PurchaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReceivedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("ReceivedById");
+
+                    b.HasIndex("PurchaseId", "Number");
+
+                    b.ToTable("purchase_receipts", "dulce");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceiptLine", b =>
+                {
+                    b.Property<Guid>("ReceiptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PurchaseLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ReceiptId", "PurchaseLineId");
+
+                    b.HasIndex("PurchaseLineId");
+
+                    b.ToTable("purchase_receipt_lines", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_purchase_receipt_lines_quantity", "\"Quantity\" BETWEEN 1 AND 100000");
+                        });
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.SalesOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -522,6 +580,38 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceipt", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.SupplierPurchase", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.StaffAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceiptLine", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.SupplierPurchaseLine", "PurchaseLine")
+                        .WithMany()
+                        .HasForeignKey("PurchaseLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.PurchaseReceipt", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PurchaseLine");
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.SalesOrder", b =>
                 {
                     b.HasOne("DulceTradicion.Infrastructure.Customer", null)
@@ -607,6 +697,11 @@ namespace DulceTradicion.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("SalesOrderLine");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceipt", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.SalesOrder", b =>

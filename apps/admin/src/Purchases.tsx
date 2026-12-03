@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Picker } from './ClientPrices'
 import { readCsrfToken } from './session'
+import { PurchaseReceipts } from './PurchaseReceipts'
 
 type OrderOption = { id: string; number: number; customerName: string; active: boolean }
 type SupplierOption = { id: string; legalName: string; tradeName: string | null; active: boolean }
@@ -8,7 +9,7 @@ type Pending = { id: string; sku: string; productName: string; pending: number }
 type PurchaseRow = { id: string; number: number; supplierName: string; orderNumber: number; subtotal: number }
 type Purchase = PurchaseRow & {
   supplierReference: string | null
-  lines: { id: string; sku: string; productName: string; quantity: number; unitCost: number }[]
+  lines: { id: string; sku: string; productName: string; quantity: number; unitCost: number; received: number }[]
 }
 type Page = { items: PurchaseRow[]; hasNext: boolean }
 const base = '/api/purchases'
@@ -205,9 +206,15 @@ export function Purchases({ onExpired }: { onExpired: () => Promise<void> }) {
         <h2 className="catalog-form-title">Partidas</h2>
         <ul className="customer-list">{purchase.lines.map(line => <li className="quote-line" key={line.id}>
           <div><strong>{line.productName}</strong><p>{line.sku} · {money.format(line.unitCost)} por unidad</p></div>
-          <span>Cantidad {line.quantity}</span>
+          <span>Recibidas {line.received} de {line.quantity} · Pendientes {line.quantity - line.received}</span>
         </li>)}</ul>
         <p className="quote-total">Subtotal {money.format(purchase.subtotal)}</p>
+        <PurchaseReceipts purchaseId={purchase.id} lines={purchase.lines} onExpired={onExpired} onRefresh={message => {
+          setNotice(message ?? '')
+          setLoading(true)
+          setRevision(previous => previous + 1)
+          requestAnimationFrame(() => heading.current?.focus())
+        }}/>
       </> : rows && <>
         {!rows.items.length ? <p role="status">Aún no hay compras registradas.</p> :
           <ul className="customer-list">{rows.items.map(row => <li key={row.id}>

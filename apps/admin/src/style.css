@@ -68,6 +68,7 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .price-search { flex: 1 1 14rem; max-width: 26rem; }
 .customer-actions .price-search input { width: 100%; }
 .customer-list .quote-line { flex-wrap: wrap; }
+.customer-list .receipt-history-line { display: block; border: 0; padding: .2rem 0 0; }
 .quote-line label { max-width: 12rem; }
 .quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }
 .quote-notes textarea { width: 100%; border: 1px solid #748176; border-radius: .45rem; padding: .6rem .75rem; }
