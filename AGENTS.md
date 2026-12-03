@@ -11,7 +11,7 @@ Build an efficient, secure, accessible business operations web application for D
 ## Stack
 - Backend: supported .NET 10 LTS / ASP.NET Core Web API, EF Core 10, Npgsql PostgreSQL provider 10.x (matching EF major versions), PostgreSQL.
 - Frontend: React, TypeScript strict, Vite, Tailwind CSS, accessible component primitives (shadcn/ui if compatible).
-- Tests: xUnit + integration tests against real PostgreSQL (Testcontainers when available); Vitest / React Testing Library and Playwright when useful.
+- Tests: xUnit and GitHub Actions checks against PostgreSQL 17, including migrations, API readiness and HTTPS staff sessions. Use disposable PostgreSQL for new tests that depend on relational behavior.
 - Dev: Docker Compose for PostgreSQL; local API and frontend runnable on Windows, Linux or macOS. Avoid paid cloud dependencies.
 - Choose currently compatible stable patch versions by inspecting package registries/tooling; pin versions via lockfiles and central package management where appropriate.
 
@@ -21,6 +21,7 @@ Build an efficient, secure, accessible business operations web application for D
 - Use EF Core DbContext directly in application services when boundary choice is deliberate and testable; if strict boundaries are needed, expose small application interfaces and implement them in Infrastructure. Do not introduce generic repositories/unit-of-work wrappers merely for ceremony.
 - Thin endpoints/controllers; validation and authorization at boundary; business invariants in domain/application; DTOs instead of entity serialization.
 - Async I/O, CancellationToken end-to-end; `AsNoTracking()` for reads, pagination and filtering; avoid N+1 queries and unnecessary full materialization. Don't add caching or message queues before profiling.
+- EF Core is the default for transactional writes and queries. Consider Dapper for targeted reads only when measurements justify it. See `docs/adr/0001-postgresql-persistence.md`.
 - Transactions for inventory, receipts, deliveries and financial state changes. Concurrency checks and idempotency keys for critical commands. Never use floats for money; use decimal, explicitly define rounding and tax treatment.
 - DateTimeOffset/UTC for timestamps, Mexico local time only for display; document handling of business dates. Use structured logging, correlation IDs, ProblemDetails, typed options, health checks.
 
@@ -39,9 +40,26 @@ Build an efficient, secure, accessible business operations web application for D
 - Public website comes later: Astro and a catalog with no public prices and quote request forms. Do not implement it in Sprint 0.
 - If a business rule is unresolved, choose a safe, documented provisional assumption in docs and avoid hardcoding speculative fiscal or costing behavior.
 
+## Project skills
+
+Use the relevant skill under `.agents/skills` for the task. Read the product docs and current code for local decisions.
+
+| Work | Skill |
+| --- | --- |
+| ASP.NET Core APIs, DI, authentication and authorization | `aspnet-core` |
+| Explicit requests for defensive threat modeling | `security-threat-model` |
+| EF Core query tuning, .NET profiling and test commands | `optimizing-ef-core-queries`, `analyzing-dotnet-performance`, `run-tests` |
+| Stock movements, counts, reservations and receipt posting | `inventory-management` |
+| Orders, purchases, allocations, partial transitions and roles | `business-workflow` |
+| CONTPAQi boundary and issued CFDI import | `contpaqi-integration` |
+| PostgreSQL schema, migrations and transactional data access | `database-architect` |
+| PostgreSQL, API and session test coverage | `integration-testing` |
+
+Upstream skills are pinned to [openai/skills](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431) and [dotnet/skills](https://github.com/dotnet/skills/tree/399a0f3a87aef59b5ded28454fc600dfbdb533c9).
+
 ## Engineering workflow
 - Work in small vertical slices. For each task: inspect repo, state plan briefly, implement actual working files, run commands/tests, report changed files, passing/failing checks, and next action. Do not say a command passed unless it ran.
-- First milestone: Sprint 0, foundation + authentication + a minimal clients CRUD with role authorization. Do not generate all business modules at once.
+- Continue from the implemented modules. Use the backlog for scope and verify current routes and migrations before deciding what is pending.
 - Do not run destructive operations, push, deploy, modify DNS, or provision paid cloud without explicit approval.
 - Favor comprehensible, maintainable code over trendy complexity. Use SOLID where useful, avoid overengineering. Add comments to explain *why*, not narrate *what*.
 - Apply formatting/analyzers, nullable reference types, warnings policy, TypeScript strict mode, linting. Create a README with exact run/test instructions and known prerequisites.
