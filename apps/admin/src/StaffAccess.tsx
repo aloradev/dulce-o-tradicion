@@ -76,7 +76,7 @@ export function StaffAccess() {
   }
 
   return <section className="customer-panel" aria-labelledby="staff-title">
-    <h2 id="staff-title">Accesos del equipo</h2>
+    <h1 id="staff-title" tabIndex={-1}>Accesos del equipo</h1>
     {created && <p role="status">Cuenta creada.</p>}
     {error && <p role="alert">{error}</p>}
     {!accounts && !error && <p role="status">Cargando cuentas…</p>}

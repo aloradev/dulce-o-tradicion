@@ -109,7 +109,7 @@ export function Customers({ onExpired }: { onExpired: () => Promise<void> }) {
   }
 
   return <section className="customer-panel" aria-labelledby="customers">
-    <h2 id="customers" ref={heading} tabIndex={-1}>Clientes y hoteles</h2>
+    <h1 id="customers" ref={heading} tabIndex={-1}>Clientes y hoteles</h1>
     {notice && <p role="status">{notice}</p>}
     {actionError && <p role="alert">{actionError}</p>}
     {editor ? <form className="customer-form" onSubmit={save} key={editor.id}>

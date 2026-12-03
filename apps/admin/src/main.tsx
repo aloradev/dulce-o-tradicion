@@ -1,18 +1,34 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { changeSession, readSession, type Session } from './session'
-import './style.css'
 import { Customers } from './Customers'
-
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
+import './style.css'
+
+type Section = 'customers' | 'staff' | 'account'
+const navigation: { id: Section; label: string }[] = [
+  { id: 'customers', label: 'Clientes y hoteles' },
+  { id: 'staff', label: 'Accesos del equipo' },
+  { id: 'account', label: 'Mi cuenta' },
+]
+
+function Brand() {
+  return <div className="identity">
+    <span aria-hidden="true" className="monogram">D<span>o</span>T</span>
+    <span>Dulce o Tradición</span>
+  </div>
+}
 
 function App() {
   const [session, setSession] = useState<Session | null>()
+  const [section, setSection] = useState<Section>('customers')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [visible, setVisible] = useState(false)
-  const [section, setSection] = useState<'customers' | 'staff'>('customers')
-  const accountHeading = useRef<HTMLHeadingElement>(null)
+  const [userName, setUserName] = useState('')
+  const [password, setPassword] = useState('')
+  const [signedOut, setSignedOut] = useState(false)
+  const main = useRef<HTMLElement>(null)
 
   const refresh = useCallback(async () => {
     setError('')
@@ -20,71 +36,124 @@ function App() {
     catch { setSession(undefined); setError('No se pudo consultar la sesión. Revisa tu conexión.') }
   }, [])
 
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh()
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) void refresh()
+    }
+    window.addEventListener('pageshow', restore)
+    return () => window.removeEventListener('pageshow', restore)
+  }, [refresh])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const data = new FormData(event.currentTarget)
     setBusy(true)
+    setSignedOut(false)
     setError('')
     try {
-      if (session) {
-        await changeSession('logout')
-        setSession(null)
-        setSection('customers')
-      } else {
-        await changeSession('login', { userName: String(data.get('username')), password: String(data.get('password')) })
-        setVisible(false)
-        const current = await readSession()
-        if (!current) throw new Error('No se pudo conservar la sesión. Abre el panel mediante HTTPS.')
-        setSession(current)
-      }
-      requestAnimationFrame(() => accountHeading.current?.focus())
+      await changeSession('login', { userName: userName.trim(), password })
+      const current = await readSession()
+      if (!current) throw new Error('No se pudo conservar la sesión. Abre el panel mediante HTTPS.')
+      setUserName('')
+      setPassword('')
+      setVisible(false)
+      setSection(current.roles.includes('Admin') ? 'customers' : 'account')
+      setSession(current)
+      requestAnimationFrame(() => main.current?.focus())
     } catch (cause) {
       setError(cause instanceof TypeError ? 'No hay conexión con el servidor.' :
         cause instanceof Error ? cause.message : 'Intenta de nuevo.')
     } finally { setBusy(false) }
   }
 
-  return <div className="layout">
+  async function logout() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await changeSession('logout')
+      if (await readSession()) throw new Error('La sesión sigue activa. Intenta cerrarla otra vez.')
+      setUserName('')
+      setPassword('')
+      setVisible(false)
+      setSignedOut(true)
+      setSection('customers')
+      setSession(null)
+      requestAnimationFrame(() => main.current?.focus())
+    } catch (cause) {
+      setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message :
+        'No se pudo confirmar el cierre de sesión. Revisa tu conexión e intenta de nuevo.')
+    } finally { setBusy(false) }
+  }
+
+  const administrator = session?.roles.includes('Admin')
+  const activeSection = administrator ? section : 'account'
+  const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
+
+  return <>
     <a className="skip-link" href="#main-content">Ir al contenido principal</a>
-    <aside className="brand" aria-label="Dulce o Tradición">
-      <div className="tile" aria-hidden="true" />
-      <div className="wordmark">Dulce <i>o</i><br/>Tradición<span>.</span></div>
-      <div className="brandfoot">Administración</div>
-    </aside>
-    <main id="main-content" tabIndex={-1} className={session?.roles.includes('Admin') ? 'admin-content' : 'flex items-center justify-center'}>
-      <section className="card" aria-labelledby="title">
-        <h1 id="title" ref={accountHeading} tabIndex={-1}>{session === undefined ? 'Abriendo el panel' : session ? 'Mi cuenta' : 'Iniciar sesión'}</h1>
-        {session === undefined ? <>
-          {error ? <><p role="alert">{error}</p><button onClick={refresh}>Reintentar</button></> : <p role="status">Consultando tu sesión…</p>}
-        </> : <form onSubmit={submit} key={session?.id ?? 'login'}>
-          {session ? <dl>
-            <dt>Usuario</dt><dd>{session.name}</dd>
-            <dt>Rol</dt><dd>{session.roles.map(role => roleNames[role] ?? role).join(', ')}</dd>
-          </dl> : <>
-            <label htmlFor="username">Usuario</label>
-            <input id="username" name="username" autoComplete="username" required maxLength={256} autoCapitalize="none" spellCheck={false}/>
-            <label htmlFor="password">Contraseña</label>
-            <div className="password"><input id="password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required maxLength={1024}/>
-              <button className="reveal" type="button" aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-controls="password" onClick={() => setVisible(!visible)}>{visible ? 'Ocultar' : 'Mostrar'}</button>
-            </div>
-          </>}
-          {error && <p role="alert">{error}</p>}
-          <button className="primary" disabled={busy}>{busy ? 'Un momento…' : session ? 'Cerrar sesión' : 'Entrar al panel'}</button>
-        </form>}
-        {session && <ChangePassword key={session.id} />}
-      </section>
-      {session?.roles.includes('Admin') && <>
-        <nav className="customer-actions admin-navigation" aria-label="Secciones del panel">
-          <button type="button" aria-pressed={section === 'customers'} onClick={() => setSection('customers')}>Clientes y hoteles</button>
-          <button type="button" aria-pressed={section === 'staff'} onClick={() => setSection('staff')}>Accesos</button>
+    {session ? <div className="workspace">
+      <aside className="sidebar">
+        <Brand />
+        <nav aria-label="Secciones del panel">
+          {navigation.filter(item => administrator || item.id === 'account').map(item =>
+            <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined}
+              onClick={() => {
+                setSection(item.id)
+                requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+              }}>{item.label}</button>
+          )}
         </nav>
-        {section === 'staff' ? <StaffAccess /> : <Customers onExpired={refresh} />}
-      </>}
-    </main>
-  </div>
+      </aside>
+      <div className="workspace-body">
+        <header className="workspace-header">
+          <div className="profile-summary"><strong>{session.name}</strong><span>{role}</span></div>
+          <button className="secondary" type="button" disabled={busy} onClick={() => void logout()}>
+            {busy ? 'Cerrando sesión…' : 'Cerrar sesión'}
+          </button>
+        </header>
+        <main id="main-content" ref={main} tabIndex={-1} className="workspace-content">
+          {error && <p role="alert">{error}</p>}
+          {activeSection === 'customers' && <Customers onExpired={refresh} />}
+          {activeSection === 'staff' && <StaffAccess />}
+          {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
+            <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
+            <dl className="account-details">
+              <div><dt>Usuario</dt><dd>{session.name}</dd></div>
+              <div><dt>Rol</dt><dd>{role}</dd></div>
+            </dl>
+            <ChangePassword key={session.id} />
+          </section>}
+        </main>
+      </div>
+    </div> : <div className="sign-in">
+      <div className="sign-in-brand"><Brand /></div>
+      <main id="main-content" ref={main} tabIndex={-1} className="sign-in-main">
+        <section className="sign-in-card" aria-labelledby="login-title">
+          <h1 id="login-title">{session === undefined ? 'Panel de trabajo' : 'Iniciar sesión'}</h1>
+          {signedOut && <p role="status">Sesión cerrada.</p>}
+          {session === undefined ? (error ?
+            <><p role="alert">{error}</p><button type="button" onClick={refresh}>Reintentar</button></> :
+            <p role="status">Consultando tu sesión…</p>) :
+            <form className="login-form" onSubmit={login} autoComplete={signedOut ? 'off' : undefined}>
+              <label htmlFor="username">Usuario</label>
+              <input id="username" name="username" value={userName} onChange={event => setUserName(event.target.value)}
+                autoComplete={signedOut ? 'off' : 'username'} required maxLength={256} autoCapitalize="none" spellCheck={false}/>
+              <label htmlFor="password">Contraseña</label>
+              <div className="password">
+                <input id="password" name="password" type={visible ? 'text' : 'password'} value={password}
+                  onChange={event => setPassword(event.target.value)} autoComplete={signedOut ? 'off' : 'current-password'} required maxLength={1024}/>
+                <button className="reveal" type="button" aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-controls="password" onClick={() => setVisible(!visible)}>{visible ? 'Ocultar' : 'Mostrar'}</button>
+              </div>
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar al panel'}</button>
+            </form>}
+        </section>
+      </main>
+    </div>}
+  </>
 }
 
 createRoot(document.getElementById('root')!).render(<App />)

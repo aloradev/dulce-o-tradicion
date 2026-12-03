@@ -1,60 +1,83 @@
 @import "tailwindcss";
 
-:root { font-family: "Segoe UI", sans-serif; color: #23382c; background: #fbf8f0; }
-* { box-sizing: border-box; }
-.layout { min-height: 100svh; display: grid; grid-template-columns: minmax(280px, 42%) 1fr; }
-.brand { color: #f9eed8; background: #204637; padding: clamp(2rem,6vw,6rem); display: flex; flex-direction: column; justify-content: center; position: relative; border-right: 8px solid #ca915a; }
-.wordmark { font: 500 clamp(3.5rem,6.4vw,7rem)/.94 Georgia, serif; letter-spacing: -.065em; }
-.wordmark i,.wordmark span { color: #e8bf89; }
-.tile { width: 68px; height: 68px; margin-bottom: 32px; border: 1px solid #deb887; background: repeating-radial-gradient(ellipse at 0 100%, transparent 0 8px,#deb887 9px 10px, transparent 11px 15px); }
-.brandfoot { position: absolute; bottom: 2.5rem; font-size: .84rem; letter-spacing: .12em; text-transform: uppercase; }
-main { padding: 3rem 1.5rem; }
-.card { width: min(100%, 370px); }
-.skip-link { position: absolute; top: .5rem; left: .5rem; z-index: 2; padding: .65rem 1rem; background: #fbf8f0; color: #204637; transform: translateY(-150%); }
+:root {
+  font-family: "Instrument Sans", "Segoe UI", sans-serif;
+  color: #202d26;
+  background: #f6f5ef;
+  --green: #204638;
+  --deep: #17362b;
+  --ink-muted: #4e6054;
+  --line: #d6ddd4;
+  --paper: #fffefb;
+}
+body { margin: 0; }
+main, section, form, input, select { min-width: 0; }
+:focus-visible { outline: 3px solid #956024; outline-offset: 3px; }
+.skip-link { position: fixed; inset: .5rem auto auto .5rem; z-index: 5; padding: .65rem 1rem; background: var(--paper); transform: translateY(-150%); }
 .skip-link:focus { transform: none; }
-main, .card, .customer-panel, .customer-form { min-width: 0; overflow-wrap: anywhere; }
-h1 { font: 500 clamp(2.2rem,4vw,3.6rem)/1.08 Georgia, serif; letter-spacing: -.05em; margin-bottom: 2.25rem; }
-label,dt { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .45rem; }
-input { width: 100%; min-height: 48px; background: #fffdf8; border: 1px solid #899385; padding: .7rem .85rem; border-radius: 5px; font: inherit; }
-input + label,dd + dt { margin-top: 1.1rem; }
+.identity { display: flex; align-items: center; gap: .75rem; font-weight: 650; color: #fff8e9; }
+.monogram { display: grid; grid-auto-flow: column; place-items: center; gap: .08em; padding: 0 .46em; height: 2.5em; flex: none; border: 1px solid #bd9e72; border-radius: .55em; font: 600 1rem Georgia, serif; }
+.monogram span { color: #f0c68b; font-style: italic; }
+.sign-in { display: grid; grid-template-columns: minmax(14rem, 38%) minmax(0, 1fr); min-height: 100svh; }
+.sign-in-brand { display: grid; place-content: center; padding: 2rem; background: var(--deep); }
+.sign-in-brand .identity { flex-direction: column; gap: 1.15rem; text-align: center; font: 500 clamp(2rem, 4vw, 4rem)/1.08 Georgia, serif; }
+.sign-in-brand .monogram { font-size: 1.6rem; }
+.sign-in-main { display: grid; place-items: center; padding: clamp(1rem, 5vw, 4rem); }
+.sign-in-card { width: min(100%, 28rem); padding: clamp(1.25rem, 4vw, 2.75rem); background: var(--paper); border: 1px solid var(--line); border-radius: 1.15rem; }
+h1 { font: 500 clamp(1.8rem, 3.2vw, 2.7rem)/1.1 Georgia, serif; letter-spacing: -.035em; margin: 0 0 1.25rem; }
+label, dt { font-size: .9rem; font-weight: 650; }
+input, select.role-select { display: block; width: 100%; min-height: 2.8rem; border: 1px solid #748176; border-radius: .45rem; background: var(--paper); padding: .6rem .75rem; }
+button { cursor: pointer; min-height: 2.75rem; border-radius: .45rem; padding: .55rem 1rem; font-weight: 650; color: white; background: var(--green); }
+button:disabled { opacity: .65; cursor: default; }
+.secondary { color: var(--green); background: #e9eee7; }
+button:not(:disabled):hover { filter: brightness(.94); }
+.login-form { display: grid; gap: .5rem; }
+.login-form label:not(:first-child) { margin-top: .55rem; }
+.login-form .primary { margin-top: .85rem; }
 .password { position: relative; }
-.password input { padding-right: 5rem; }
-button { cursor: pointer; background: #204637; color: white; padding: .85rem 1.2rem; border-radius: 5px; font-weight: 600; }
-button:disabled { opacity: .65; cursor: wait; }
-.primary { width: 100%; margin-top: 1.8rem; }
-.reveal { position: absolute; right: 2px; top: 2px; bottom: 2px; padding: 0 .8rem; background: transparent; color: #315c49; font-size: .85rem; }
-:focus-visible { outline: 3px solid #996323; outline-offset: 2px; }
-[role=alert] { color: #943c2a; margin: 1rem 0; }
-.layout:has(.admin-content) { grid-template-columns: minmax(220px, 26%) 1fr; }
-.layout:has(.admin-content) .wordmark { font-size: clamp(2rem, 4vw, 4rem); }
-.layout:has(.admin-content) .brand { padding-inline: clamp(1.4rem, 3vw, 3rem); }
-.admin-content { width: min(100%, 940px); margin-inline: auto; }
-.admin-content .card { width: 100%; border-bottom: 1px solid #d9dace; padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
-.admin-content .card h1 { font-size: 2rem; margin-bottom: .75rem; }
-.admin-content .card > form, .admin-content .card dl { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
-.admin-content .card dt, .admin-content .card .primary { width: auto; margin: 0; }
-.customer-panel h2 { font: 500 clamp(2rem, 4vw, 3.25rem)/1.15 Georgia, serif; margin-bottom: 1rem; }
-.customer-panel h3 { font-size: 1.2rem; font-weight: 600; }
+.password input { padding-right: 5.5rem; }
+.reveal { position: absolute; inset: 1px 1px 1px auto; min-height: 0; padding: 0 .75rem; background: transparent; color: var(--green); font-size: .85rem; }
+[role=alert] { border-inline-start: 3px solid #9d4936; background: #faece7; color: #793323; padding: .65rem .85rem; margin: .6rem 0; overflow-wrap: anywhere; }
+[role=status] { color: var(--ink-muted); margin: .5rem 0; }
+.workspace { min-height: 100svh; display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); }
+.sidebar { padding: 1.4rem .9rem; background: var(--deep); }
+.sidebar .identity { padding: 0 .4rem; }
+.sidebar nav { display: grid; gap: .45rem; margin-top: 2rem; }
+.sidebar nav button { text-align: left; background: transparent; font-size: .94rem; color: #f3f6ed; }
+.sidebar nav button[aria-current] { color: var(--deep); background: #e5eddf; }
+.workspace-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid var(--line); background: var(--paper); }
+.profile-summary { display: grid; gap: .05rem; overflow-wrap: anywhere; }
+.profile-summary span { color: var(--ink-muted); font-size: .84rem; }
+.workspace-content { max-width: 74rem; margin-inline: auto; padding: clamp(1rem, 3.5vw, 2.6rem); }
+.customer-panel { border: 1px solid var(--line); border-radius: .9rem; padding: clamp(1rem, 3vw, 2rem); background: var(--paper); overflow-wrap: anywhere; }
+.customer-panel h3 { grid-column: 1 / -1; font-size: 1.17rem; font-weight: 650; }
 .customer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
-.customer-panel > .customer-actions { align-items: end; justify-content: space-between; margin-bottom: 1rem; }
-.customer-actions input { width: min(49vw, 260px); }
-.customer-list { margin: 1rem 0; border-top: 1px solid #d9dace; }
-.customer-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid #d9dace; overflow-wrap: anywhere; }
-.customer-list p { font-size: .9rem; }
-.secondary { background: #e9eee7; color: #204637; }
-.password-settings, .admin-navigation { margin-block: 1rem; }
-.admin-navigation button[aria-pressed="false"] { background: #e9eee7; color: #204637; }
-.role-select { display: block; width: 100%; padding: .7rem .85rem; margin-top: .3rem; border: 1px solid #899385; border-radius: 5px; background: #fffdf8; }
-.customer-form { display: grid; gap: .65rem; max-width: 620px; }
-.customer-form input { display: block; margin-top: .3rem; }
+.customer-panel > .customer-actions { align-items: end; justify-content: space-between; margin-bottom: 1.1rem; }
+.customer-actions label { display: block; margin-bottom: .35rem; }
+.customer-actions input { width: min(100%, 17rem); flex: 1 1 10rem; }
+.customer-list { margin: 1rem 0; border-top: 1px solid var(--line); }
+.customer-list li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .85rem .15rem; border-bottom: 1px solid var(--line); }
+.customer-list li > div, .customer-list li > strong { min-width: 0; }
+.customer-list p { color: var(--ink-muted); font-size: .87rem; margin-top: .15rem; }
+.customer-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 48rem; }
+.customer-form input, .customer-form select { margin-top: .3rem; }
+.customer-form .checkbox, .customer-form .customer-actions, .customer-form > p { grid-column: 1 / -1; }
 .customer-form .checkbox { display: flex; align-items: center; gap: .5rem; }
-.customer-form .checkbox input { width: 1.5rem; min-height: 1.5rem; padding: 0; margin: 0; appearance: auto; }
-@media(max-width: 700px) {
-  .layout { display: flex; flex-direction: column; }
-  .brand { padding: 1.4rem; flex-direction: row; align-items: center; justify-content: flex-start; gap: 1rem; border-right: 0; border-bottom: 4px solid #ca915a; }
-  .tile { width: 32px; height: 32px; margin: 0; flex-shrink: 0; }
-  .wordmark, .layout:has(.admin-content) .wordmark { font-size: clamp(1.45rem, 7vw, 2rem); }
-  .wordmark br { display: none; }
-  .wordmark i { margin-right: .15em; }
-  .brandfoot { display: none; }
+.customer-form .checkbox input { width: 1.5rem; min-height: 1.5rem; margin: 0; padding: 0; appearance: auto; }
+.account-details { display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; margin: 1rem 0; }
+.account-details dt { color: var(--ink-muted); }
+.account-details dd { margin: .2rem 0 0; }
+.password-settings { margin-top: 1.35rem; }
+@media (max-width: 760px) {
+  .workspace, .sign-in { grid-template-columns: minmax(0, 1fr); }
+  .sign-in { grid-template-rows: auto 1fr; }
+  .sign-in-brand { place-content: start; padding: .85rem 1rem; }
+  .sign-in-brand .identity { flex-direction: row; font: 650 1rem "Segoe UI", sans-serif; }
+  .sign-in-brand .monogram { font-size: .95rem; }
+  .sidebar { padding: .7rem .75rem; }
+  .sidebar nav { display: flex; flex-wrap: wrap; margin-top: .65rem; }
+  .sidebar nav button { padding-inline: .7rem; }
+}
+@media (max-width: 520px) {
+  .customer-form { grid-template-columns: minmax(0, 1fr); }
 }
