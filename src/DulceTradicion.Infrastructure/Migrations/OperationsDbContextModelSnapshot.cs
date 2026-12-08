@@ -237,6 +237,44 @@ namespace DulceTradicion.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.InvoicePayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)");
+
+                    b.Property<Guid>("FiscalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("FiscalId", "ReceivedOn", "Id");
+
+                    b.ToTable("invoice_payments", "dulce", t =>
+                        {
+                            t.HasCheckConstraint("CK_invoice_payments_positive", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.OrderDelivery", b =>
                 {
                     b.Property<Guid>("Id")
@@ -891,6 +929,23 @@ namespace DulceTradicion.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Receipt");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.InvoicePayment", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.OrderInvoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("FiscalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.StaffAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.OrderDelivery", b =>

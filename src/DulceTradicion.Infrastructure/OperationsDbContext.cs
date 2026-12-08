@@ -22,6 +22,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<OrderDeliveryLine> OrderDeliveryLines => Set<OrderDeliveryLine>();
     public DbSet<DeliveryIncident> DeliveryIncidents => Set<DeliveryIncident>();
     public DbSet<OrderInvoice> OrderInvoices => Set<OrderInvoice>();
+    public DbSet<InvoicePayment> InvoicePayments => Set<InvoicePayment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -213,5 +214,14 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         invoice.HasIndex(x => new { x.SalesOrderId, x.IssuedAt, x.FiscalId });
         invoice.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
         invoice.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.ImportedById).OnDelete(DeleteBehavior.Restrict);
+
+        var payment = modelBuilder.Entity<InvoicePayment>();
+        payment.ToTable("invoice_payments", table =>
+            table.HasCheckConstraint("CK_invoice_payments_positive", "\"Amount\" > 0"));
+        payment.Property(x => x.Amount).HasPrecision(24, 6);
+        payment.Property(x => x.Reference).HasMaxLength(160);
+        payment.HasIndex(x => new { x.FiscalId, x.ReceivedOn, x.Id });
+        payment.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.FiscalId).OnDelete(DeleteBehavior.Restrict);
+        payment.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

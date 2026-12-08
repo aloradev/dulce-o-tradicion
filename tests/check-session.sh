@@ -346,3 +346,28 @@ test "$(status "$base/api/orders/$order_id/invoices/$invoice_id/xml")" = 404
 "${http[@]}" --fail "$invoice_url" |
   jq -e --arg id "$invoice_id" '(.items | length) == 1 and .items[0].fiscalId == $id and .items[0].total == "522.00"'
 test "$("${http[@]}" --fail "$invoice_url/$invoice_id/xml")" = "$invoice_xml"
+
+payment_url="$invoice_url/$invoice_id/payments"
+payment=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id,amount:"100.25",receivedOn:"2025-12-08",reference:"Transferencia 001"}')
+test "$(status --json "$payment" "$payment_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$base/api/orders/$order_id/invoices/$invoice_id/payments")" = 404
+future_payment=$(jq -c '.receivedOn = "9999-01-01"' <<< "$payment")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$future_payment" "$payment_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$payment_url")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$payment_url")" = 200
+changed_payment=$(jq -c '.amount = "101.00"' <<< "$payment")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_payment" "$payment_url")" = 409
+"${http[@]}" --fail "$invoice_url" | jq -e '.items[0] | .paid == "100.25" and .balance == "421.75"'
+"${http[@]}" --fail "$payment_url" |
+  jq -e '(.items | length) == 1 and (.items[0] | .amount == "100.25" and .reference == "Transferencia 001")'
+overpayment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .amount = "421.76"' <<< "$payment")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$overpayment" "$payment_url")" = 409
+last_payment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .amount = "421.75"' <<< "$payment")
+racing_payment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$last_payment")
+payment_status() {
+  curl -sS --cacert "$work/cert.pem" -b "$work/cookies" -o /dev/null -w '%{http_code}\n' \
+    -H "X-CSRF-TOKEN: $token" --json "$1" "$payment_url"
+}
+racing_payments=$(payment_status "$last_payment" & payment_status "$racing_payment" & wait)
+test "$(sort <<< "$racing_payments")" = $'201\n409'
+"${http[@]}" --fail "$invoice_url" | jq -e '.items[0] | .paid == "522.00" and .balance == "0.00"'

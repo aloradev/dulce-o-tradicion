@@ -17,6 +17,7 @@ internal static class InvoiceEndpoints
         group.MapGet("", ListAsync);
         group.MapGet("/{fiscalId:guid}/xml", DownloadAsync);
         group.MapPost("", ImportAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
+        InvoicePaymentEndpoints.Map(group);
     }
 
     private static async Task<IResult> ListAsync(Guid orderId, int? page, HttpResponse response,
@@ -29,15 +30,19 @@ internal static class InvoiceEndpoints
         var rows = await db.OrderInvoices.Where(x => x.SalesOrderId == orderId)
             .OrderByDescending(x => x.IssuedAt).ThenBy(x => x.FiscalId)
             .Skip((current - 1) * pageSize).Take(pageSize + 1)
-            .Select(x => new { x.FiscalId, x.IssuedAt, x.Series, x.Folio, x.Subtotal, x.Total }).ToListAsync(ct);
+            .Select(x => new
+            {
+                x.FiscalId, x.IssuedAt, x.Series, x.Folio, x.Subtotal, x.Total,
+                Paid = db.InvoicePayments.Where(p => p.FiscalId == x.FiscalId).Sum(p => p.Amount)
+            }).ToListAsync(ct);
         response.Headers.CacheControl = "no-store";
         return Results.Ok(new
         {
             items = rows.Take(pageSize).Select(x => new
             {
                 x.FiscalId, x.IssuedAt, x.Series, x.Folio,
-                Subtotal = x.Subtotal.ToString("0.00####", CultureInfo.InvariantCulture),
-                Total = x.Total.ToString("0.00####", CultureInfo.InvariantCulture)
+                Subtotal = FormatAmount(x.Subtotal), Total = FormatAmount(x.Total),
+                Paid = FormatAmount(x.Paid), Balance = FormatAmount(x.Total - x.Paid)
             }),
             hasNext = rows.Count > pageSize
         });
@@ -112,6 +117,8 @@ internal static class InvoiceEndpoints
 
     private static IResult Invalid(string message) =>
         Results.ValidationProblem(new Dictionary<string, string[]> { ["xml"] = [message] });
+
+    internal static string FormatAmount(decimal amount) => amount.ToString("0.00####", CultureInfo.InvariantCulture);
 
     private sealed record InvoiceLink(Guid OrderId, string Hash);
 }
