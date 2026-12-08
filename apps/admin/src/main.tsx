@@ -32,7 +32,7 @@ const navigation: { id: Section; label: string }[] = [
 
 function Brand() {
   return <div className="identity">
-    <span aria-hidden="true" className="monogram">D<span>o</span>T</span>
+    <img src={`${import.meta.env.BASE_URL}brand/icon-192.png`} alt="" width="42" height="42" />
     <span>Dulce o Tradición</span>
   </div>
 }
@@ -215,7 +215,10 @@ function App() {
         </main>
       </div>
     </div> : <div className="sign-in">
-      <div className="sign-in-brand"><Brand /></div>
+      <div className="sign-in-brand">
+        <img className="sign-in-logo" src={`${import.meta.env.BASE_URL}brand/dulce-o-tradicion.webp`}
+          alt="Dulce o Tradición" width="2048" height="1765" />
+      </div>
       <main id="main-content" ref={main} tabIndex={-1} className="sign-in-main">
         <section className="sign-in-card" aria-labelledby="login-title">
           <h1 id="login-title">{session === undefined ? 'Panel de trabajo' : 'Iniciar sesión'}</h1>
