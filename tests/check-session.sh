@@ -279,6 +279,7 @@ token=$(csrf)
 test "$(status "$base/api/orders/$direct_id")" = 403
 test "$(status "$base/api/orders/$direct_id/reservations")" = 403
 test "$(status "$base/api/orders/$direct_id/invoices")" = 403
+test "$(status "$base/api/receivables")" = 403
 "${http[@]}" --fail "$base/api/delivery-orders/$direct_id" |
   jq -e '(keys | sort) == ["createdAt","customerName","customerReference","id","number"]'
 test "$(status --json "$delivery" "$delivery_url")" = 400
@@ -358,6 +359,15 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$payment_url")" = 20
 changed_payment=$(jq -c '.amount = "101.00"' <<< "$payment")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_payment" "$payment_url")" = 409
 "${http[@]}" --fail "$invoice_url" | jq -e '.items[0] | .paid == "100.25" and .balance == "421.75"'
+"${http[@]}" --fail "$base/api/receivables?search=Hotel%20Costero" |
+  jq -e --arg id "$invoice_id" --arg order "$direct_id" '
+    .summary == {count:1,total:"522.00",paid:"100.25",balance:"421.75"} and
+    (.items[0] | .fiscalId == $id and .salesOrderId == $order and .issuedOn == "2026-12-08" and .balance == "421.75")'
+"${http[@]}" --fail "$base/api/receivables?search=$invoice_id" |
+  jq -e --arg id "$invoice_id" '(.items | length) == 1 and .items[0].fiscalId == $id'
+"${http[@]}" --fail "$base/api/receivables?search=sin-coincidencias" |
+  jq -e '.summary.count == 0 and .summary.balance == "0.00" and .items == []'
+test "$(status "$base/api/receivables?status=unknown")" = 400
 "${http[@]}" --fail "$payment_url" |
   jq -e '(.items | length) == 1 and (.items[0] | .amount == "100.25" and .reference == "Transferencia 001")'
 overpayment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .amount = "421.76"' <<< "$payment")
@@ -371,3 +381,7 @@ payment_status() {
 racing_payments=$(payment_status "$last_payment" & payment_status "$racing_payment" & wait)
 test "$(sort <<< "$racing_payments")" = $'201\n409'
 "${http[@]}" --fail "$invoice_url" | jq -e '.items[0] | .paid == "522.00" and .balance == "0.00"'
+"${http[@]}" --fail "$base/api/receivables" |
+  jq -e '.summary.count == 0 and .items == []'
+"${http[@]}" --fail "$base/api/receivables?status=settled&search=100" |
+  jq -e --arg id "$invoice_id" '.summary.count == 1 and .summary.paid == "522.00" and .items[0].fiscalId == $id'

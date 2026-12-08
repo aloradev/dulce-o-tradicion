@@ -81,6 +81,18 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .account-details dt { color: var(--ink-muted); }
 .account-details dd { margin: .2rem 0 0; }
 .password-settings { margin-top: 1.35rem; }
+.receivables-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .75rem; }
+.receivables-filters input, .receivables-filters select { margin-top: .3rem; }
+.receivables-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; margin-block: 1.2rem; }
+.receivables-summary > div { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .55rem; }
+.receivables-summary > div:first-child { background: #e9eee7; }
+.receivables-summary dd { font-weight: 650; margin-top: .25rem; }
+.customer-list.receivables-list li { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto; gap: .75rem; }
+.receivables-summary dd, .receivable-balance { font-variant-numeric: tabular-nums; }
+@media (max-width: 660px) {
+  .receivables-filters, .customer-list.receivables-list li { grid-template-columns: minmax(0, 1fr); }
+  .receivables-list button { justify-self: start; }
+}
 @media (max-width: 760px) {
   .workspace, .sign-in { grid-template-columns: minmax(0, 1fr); }
   .sign-in { grid-template-rows: auto 1fr; }

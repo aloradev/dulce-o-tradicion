@@ -6,12 +6,13 @@ import { ProductCatalog } from './ProductCatalog'
 import { ClientPrices } from './ClientPrices'
 import { Quotes } from './Quotes'
 import { SalesOrders } from './SalesOrders'
+import { Receivables } from './Receivables'
 import { Purchases } from './Purchases'
 import { Inventory } from './Inventory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'deliveries' | 'purchases' | 'inventory' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'deliveries' | 'receivables' | 'purchases' | 'inventory' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
@@ -19,6 +20,7 @@ const navigation: { id: Section; label: string }[] = [
   { id: 'prices', label: 'Precios por cliente' },
   { id: 'quotes', label: 'Cotizaciones' },
   { id: 'orders', label: 'Pedidos de clientes' },
+  { id: 'receivables', label: 'Cuentas por cobrar' },
   { id: 'deliveries', label: 'Entregas' },
   { id: 'purchases', label: 'Compras a proveedores' },
   { id: 'inventory', label: 'Inventario' },
@@ -186,6 +188,11 @@ function App() {
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
           }} />}
           {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
+          {activeSection === 'receivables' && <Receivables onExpired={refresh} onOrder={id => {
+            setLinkedOrder(id)
+            setSection('orders')
+            requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+          }}/>}
           {activeSection === 'deliveries' && <SalesOrders initialId={null} onExpired={refresh} deliveryOnly />}
           {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
           {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh} onPurchase={id => {

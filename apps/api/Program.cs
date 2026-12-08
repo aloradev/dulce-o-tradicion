@@ -49,6 +49,7 @@ app.MapCatalog();
 app.MapClientPrices();
 app.MapQuotes();
 app.MapOrders();
+app.MapReceivables();
 app.MapDeliveries();
 app.MapPurchases();
 app.MapInventory();
