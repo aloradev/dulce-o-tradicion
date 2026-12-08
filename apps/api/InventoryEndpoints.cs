@@ -16,6 +16,7 @@ internal static class InventoryEndpoints
             .RequireAuthorization(policy => policy.RequireRole(nameof(StaffRole.Admin), nameof(StaffRole.Purchasing)));
         group.MapGet("", ListAsync);
         group.MapGet("/{productId:guid}/entries", EntriesAsync);
+        group.MapGet("/{productId:guid}/exits", ExitsAsync);
         group.MapGet("/{productId:guid}/counts", CountHistoryAsync);
         group.MapPost("/{productId:guid}/counts", CountAsync)
             .RequireAuthorization(nameof(StaffRole.Admin)).AddEndpointFilter(SessionAccess.CheckCsrf);
@@ -53,12 +54,29 @@ internal static class InventoryEndpoints
         return Results.Ok(new { product, items = rows.Take(PageSize), hasNext = rows.Count > PageSize });
     }
 
+    private static async Task<IResult> ExitsAsync(Guid productId, int? page, OperationsDbContext db, CancellationToken ct)
+    {
+        var current = page ?? 1;
+        if (current is < 1 or > int.MaxValue / PageSize) return Results.BadRequest();
+        var product = await WithBalances(db.Products.AsNoTracking().Where(x => x.Id == productId), db).SingleOrDefaultAsync(ct);
+        if (product is null) return Results.NotFound();
+        var rows = await db.OrderDeliveryLines.AsNoTracking().Where(x => x.SalesOrderLine.ProductId == productId)
+            .OrderByDescending(x => x.Delivery.Number).ThenBy(x => x.SalesOrderLineId)
+            .Skip((current - 1) * PageSize).Take(PageSize + 1)
+            .Select(x => new { x.DeliveryId, x.SalesOrderLineId, x.Quantity, x.Delivery.DeliveredAt,
+                DeliveryNumber = x.Delivery.Number, OrderNumber = x.Delivery.SalesOrder.Number }).ToListAsync(ct);
+        return Results.Ok(new { product, items = rows.Take(PageSize), hasNext = rows.Count > PageSize });
+    }
+
     internal static IQueryable<StockRow> WithBalances(IQueryable<CatalogProduct> products, OperationsDbContext db) =>
-        products.Select(product => new StockRow(product.Id, product.Sku, product.Name, product.Active,
+        from product in products
+        let shipped = db.OrderDeliveryLines.Where(x => x.SalesOrderLine.ProductId == product.Id).Sum(x => (long)x.Quantity)
+        select new StockRow(product.Id, product.Sku, product.Name, product.Active,
             db.InventoryEntries.Where(x => x.ProductId == product.Id).Sum(x => (long)x.Quantity) +
-            db.InventoryCounts.Where(x => x.ProductId == product.Id).Sum(x => x.CountedQuantity - x.PreviousQuantity),
+            db.InventoryCounts.Where(x => x.ProductId == product.Id).Sum(x => x.CountedQuantity - x.PreviousQuantity) -
+            shipped,
             db.StockReservations.Where(x => x.SalesOrderLine.ProductId == product.Id)
-                .Sum(x => (long)x.Quantity - x.PreviousQuantity)));
+                .Sum(x => (long)x.Quantity - x.PreviousQuantity) - shipped);
 
     private static async Task<IResult> CountAsync(Guid productId, CountInput input, ClaimsPrincipal user,
         OperationsDbContext db, CancellationToken ct)

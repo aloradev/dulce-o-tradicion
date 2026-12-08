@@ -11,7 +11,7 @@ import { Inventory } from './Inventory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'purchases' | 'inventory' | 'staff' | 'account'
+type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'deliveries' | 'purchases' | 'inventory' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
@@ -19,6 +19,7 @@ const navigation: { id: Section; label: string }[] = [
   { id: 'prices', label: 'Precios por cliente' },
   { id: 'quotes', label: 'Cotizaciones' },
   { id: 'orders', label: 'Pedidos de clientes' },
+  { id: 'deliveries', label: 'Entregas' },
   { id: 'purchases', label: 'Compras a proveedores' },
   { id: 'inventory', label: 'Inventario' },
   { id: 'staff', label: 'Accesos del equipo' },
@@ -113,7 +114,7 @@ function App() {
       setPassword('')
       setVisible(false)
       setSection(current.roles.includes('Admin') ? 'customers' :
-        current.roles.includes('Purchasing') ? 'suppliers' : 'account')
+        current.roles.includes('Purchasing') ? 'suppliers' : current.roles.includes('Delivery') ? 'deliveries' : 'account')
       setSession(current)
       requestAnimationFrame(() => main.current?.focus())
     } catch (cause) {
@@ -139,10 +140,11 @@ function App() {
 
   const administrator = session?.roles.includes('Admin')
   const purchasing = session?.roles.includes('Purchasing')
-  const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' ||
+  const delivery = session?.roles.includes('Delivery')
+  const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' || (delivery && item.id === 'deliveries') ||
     (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases' || item.id === 'inventory')))
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
-    purchasing ? 'suppliers' : 'account'
+    purchasing ? 'suppliers' : delivery ? 'deliveries' : 'account'
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
 
   return <>
@@ -184,6 +186,7 @@ function App() {
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
           }} />}
           {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
+          {activeSection === 'deliveries' && <SalesOrders initialId={null} onExpired={refresh} deliveryOnly />}
           {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
           {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh} onPurchase={id => {
             setLinkedPurchase(id)

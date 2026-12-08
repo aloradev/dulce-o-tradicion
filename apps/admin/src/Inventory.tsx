@@ -6,12 +6,15 @@ type Entry = {
   id: string; quantity: number; receivedAt: string; receiptNumber: number
   purchaseId: string; reference: string | null
 }
+type Exit = { deliveryId: string; salesOrderLineId: string; quantity: number; deliveredAt: string; deliveryNumber: number; orderNumber: number }
 type Page<T> = { items: T[]; hasNext: boolean }
 type Count = { id: string; countedAt: string; previousQuantity: number; countedQuantity: number; reason: string }
-type ProductPage = (Page<Entry> | Page<Count>) & { product: Stock }
+type ProductPage = (Page<Entry> | Page<Count> | Page<Exit>) & { product: Stock }
 type EntryPage = Page<Entry> & { product: Stock }
 type CountPage = Page<Count> & { product: Stock }
-type Detail = { id: string; page: number; view: 'entries' | 'counts' }
+type ExitPage = Page<Exit> & { product: Stock }
+const movementLabels = { entries: 'Entradas', exits: 'Salidas', counts: 'Conteos y ajustes' }
+type Detail = { id: string; page: number; view: keyof typeof movementLabels }
 const path = '/api/inventory'
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Cancun' })
 const units = new Intl.NumberFormat('es-MX')
@@ -32,6 +35,7 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
   const [detail, setDetail] = useState<Detail>()
   const [stock, setStock] = useState<Page<Stock>>()
   const [entries, setEntries] = useState<EntryPage>()
+  const [exits, setExits] = useState<ExitPage>()
   const [counts, setCounts] = useState<CountPage>()
   const [request, setRequest] = useState<{ id: string; expectedQuantity: number }>()
   const [saving, setSaving] = useState(false)
@@ -54,6 +58,7 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
       const data = await response.json()
       if (request.signal.aborted) return
       if (detail?.view === 'counts') setCounts(data as CountPage)
+      else if (detail?.view === 'exits') setExits(data as ExitPage)
       else if (detail) setEntries(data as EntryPage)
       else setStock(data as Page<Stock>)
     }).catch(() => { if (!request.signal.aborted) setError(true) })
@@ -65,6 +70,7 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
     if (request && !window.confirm('¿Descartar el conteo sin guardar?')) return
     setDetail(id ? { id, page: 1, view: 'entries' } : undefined)
     setEntries(undefined)
+    setExits(undefined)
     setCounts(undefined)
     setRequest(undefined)
     setCountError('')
@@ -111,7 +117,7 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
   }
 
   const page = detail?.page ?? query.page
-  const history: ProductPage | undefined = detail?.view === 'counts' ? counts : entries
+  const history: ProductPage | undefined = detail?.view === 'counts' ? counts : detail?.view === 'exits' ? exits : entries
   const result = detail ? history : stock
   function changePage(next: number) {
     if (detail) setDetail({ ...detail, page: next })
@@ -124,16 +130,16 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
     {detail ? <>
       <button className="secondary" disabled={saving} onClick={() => open()}>Volver a inventario</button>
       <nav className="customer-actions catalog-filters" aria-label="Tipos de movimientos">
-        {(['entries', 'counts'] as const).map(view => <button key={view} type="button"
+        {(['entries', 'exits', 'counts'] as const).map(view => <button key={view} type="button"
           className={detail.view === view ? '' : 'secondary'} aria-pressed={detail.view === view}
           disabled={saving} onClick={() => {
             if (detail.view === view || (request && !window.confirm('¿Descartar el conteo sin guardar?'))) return
             setRequest(undefined); setCountError(''); setNotice('')
             setDetail({ ...detail, view, page: 1 })
-          }}>{view === 'entries' ? 'Entradas' : 'Conteos y ajustes'}</button>)}
+          }}>{movementLabels[view]}</button>)}
       </nav>
     </> : <>
-      <p>El saldo incorpora recepciones y ajustes por conteo físico.</p>
+      <p>El saldo incorpora recepciones, entregas y ajustes por conteo físico.</p>
       <form className="customer-actions catalog-filters" onSubmit={search}>
         <label className="price-search">Buscar producto por nombre o SKU
           <input type="search" name="search" defaultValue={query.search} maxLength={200}/>
@@ -188,6 +194,13 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
             </div>
             <button className="secondary" aria-label={'Ver compra de la recepción ' + entry.receiptNumber}
               onClick={() => onPurchase(entry.purchaseId)}>Ver compra</button>
+          </li>)}</ul>}
+      </> : detail?.view === 'exits' && exits ? <>
+        {!exits.items.length ? <p role="status">Este producto aún no tiene salidas registradas.</p> :
+          <ul className="customer-list">{exits.items.map(exit => <li key={exit.deliveryId + ':' + exit.salesOrderLineId}>
+            <div><strong>Entrega {exit.deliveryNumber} · −{units.format(exit.quantity)} u.</strong>
+              <p>Pedido {exit.orderNumber} · {date.format(new Date(exit.deliveredAt))}</p>
+            </div>
           </li>)}</ul>}
       </> : !detail && stock && <>
         {!stock.items.length ? <p role="status">No se encontraron productos.</p> :

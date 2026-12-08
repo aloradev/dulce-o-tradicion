@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
 
 type Reservation = {
-  id: string; sku: string; productName: string; ordered: number; reserved: number; available: number
+  id: string; sku: string; productName: string; pending: number; reserved: number; available: number
 }
 const units = new Intl.NumberFormat('es-MX')
 
-export function OrderReservations({ orderId, onExpired }: { orderId: string; onExpired: () => Promise<void> }) {
+export function OrderReservations({ orderId, onExpired, stockRevision, onStockChange }: {
+  orderId: string; onExpired: () => Promise<void>; stockRevision: number; onStockChange: () => void
+}) {
   const endpoint = '/api/orders/' + orderId + '/reservations'
   const [rows, setRows] = useState<Reservation[]>([])
   const [editor, setEditor] = useState<{ line: Reservation; requestId: string }>()
@@ -30,7 +32,7 @@ export function OrderReservations({ orderId, onExpired }: { orderId: string; onE
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true) })
       .finally(() => { if (!controller.signal.aborted) setWaiting(false) })
     return () => controller.abort()
-  }, [endpoint, revision, onExpired])
+  }, [endpoint, revision, stockRevision, onExpired])
 
   function close() {
     setEditor(undefined)
@@ -60,7 +62,7 @@ export function OrderReservations({ orderId, onExpired }: { orderId: string; onE
       setNotice('Reserva actualizada.')
       close()
       setWaiting(true)
-      setRevision(previous => previous + 1)
+      onStockChange()
     } catch (cause) {
       setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message : 'Revisa tu conexión e intenta de nuevo.')
     } finally { setSaving(false) }
@@ -69,13 +71,13 @@ export function OrderReservations({ orderId, onExpired }: { orderId: string; onE
   return <section className="catalog-filters" aria-labelledby="order-reservations">
     <h2 className="catalog-form-title" id="order-reservations" ref={heading} tabIndex={-1}>Reservas de inventario</h2>
     {notice && <p role="status">{notice}</p>}
-    {waiting ? <p role="status">Consultando reservas…</p> : loadError ? <>
+    {waiting && !editor ? <p role="status">Consultando reservas…</p> : loadError && !editor ? <>
       <p role="alert">No se pudieron consultar las reservas.</p>
       <button className="secondary" onClick={() => setRevision(previous => previous + 1)}>Reintentar</button>
     </> : editor ? <form onSubmit={save} className="customer-form catalog-filters">
       <h3>{editor.line.sku} · {editor.line.productName}</h3>
       <label>Unidades reservadas para este pedido
-        <input name="quantity" type="number" min={0} max={Math.min(editor.line.ordered, editor.line.reserved + editor.line.available)}
+        <input name="quantity" type="number" min={0} max={Math.min(editor.line.pending, editor.line.reserved + editor.line.available)}
           step={1} defaultValue={editor.line.reserved} required autoFocus disabled={saving}/>
       </label>
       <p>Captura 0 para liberar toda la reserva de esta partida.</p>
@@ -89,10 +91,10 @@ export function OrderReservations({ orderId, onExpired }: { orderId: string; onE
       </div>
     </form> : <ul className="customer-list">{rows.map(line => <li className="quote-line" key={line.id}>
       <div><strong>{line.productName}</strong>
-        <p>{line.sku} · Reservadas {units.format(line.reserved)} de {units.format(line.ordered)} · Disponibles {units.format(line.available)}</p>
+        <p>{line.sku} · Reservadas {units.format(line.reserved)} de {units.format(line.pending)} pendientes · Disponibles {units.format(line.available)}</p>
       </div>
       <button className="secondary" aria-label={'Ajustar reserva de ' + line.productName}
-        disabled={!line.available && !line.reserved} onClick={() => {
+        disabled={!line.pending || (!line.available && !line.reserved)} onClick={() => {
           setNotice(''); setEditor({ line, requestId: crypto.randomUUID() })
         }}>Ajustar reserva</button>
     </li>)}</ul>}

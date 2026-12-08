@@ -21,7 +21,15 @@ internal static class OrderEndpoints
         const int pageSize = 20;
         var currentPage = page ?? 1;
         if (currentPage is < 1 or > int.MaxValue / pageSize || search?.Length > 160) return Results.BadRequest();
-        var query = db.SalesOrders.AsNoTracking();
+        var rows = await SearchOrders(db.SalesOrders.AsNoTracking(), search)
+            .OrderByDescending(x => x.Number).Skip((currentPage - 1) * pageSize).Take(pageSize + 1)
+            .Select(x => new { x.Id, x.Number, x.CustomerName, x.CustomerReference, x.CreatedAt,
+                Subtotal = x.Lines.Sum(line => line.Quantity * line.UnitPrice) }).ToListAsync(ct);
+        return Results.Ok(new { items = rows.Take(pageSize), hasNext = rows.Count > pageSize });
+    }
+
+    internal static IQueryable<SalesOrder> SearchOrders(IQueryable<SalesOrder> query, string? search)
+    {
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -30,10 +38,7 @@ internal static class OrderEndpoints
             query = query.Where(x => x.Number == number || EF.Functions.ILike(x.CustomerName, like, "\\") ||
                 (x.CustomerReference != null && EF.Functions.ILike(x.CustomerReference, like, "\\")));
         }
-        var rows = await query.OrderByDescending(x => x.Number).Skip((currentPage - 1) * pageSize).Take(pageSize + 1)
-            .Select(x => new { x.Id, x.Number, x.CustomerName, x.CustomerReference, x.CreatedAt,
-                Subtotal = x.Lines.Sum(line => line.Quantity * line.UnitPrice) }).ToListAsync(ct);
-        return Results.Ok(new { items = rows.Take(pageSize), hasNext = rows.Count > pageSize });
+        return query;
     }
 
     private static async Task<IResult> GetAsync(Guid id, OperationsDbContext db, CancellationToken ct)

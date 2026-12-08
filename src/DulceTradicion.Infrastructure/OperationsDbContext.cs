@@ -18,6 +18,8 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<InventoryEntry> InventoryEntries => Set<InventoryEntry>();
     public DbSet<InventoryCount> InventoryCounts => Set<InventoryCount>();
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
+    public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
+    public DbSet<OrderDeliveryLine> OrderDeliveryLines => Set<OrderDeliveryLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -168,5 +170,22 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
             "CK_stock_reservations_quantity", "\"PreviousQuantity\" BETWEEN 0 AND 100000 AND \"Quantity\" BETWEEN 0 AND 100000 AND \"PreviousQuantity\" <> \"Quantity\""));
         reservation.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
         reservation.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
+
+        var delivery = modelBuilder.Entity<OrderDelivery>();
+        delivery.ToTable("order_deliveries");
+        delivery.Property(x => x.Number).UseIdentityAlwaysColumn();
+        delivery.HasIndex(x => x.Number).IsUnique();
+        delivery.HasIndex(x => new { x.SalesOrderId, x.Number });
+        delivery.Property(x => x.Recipient).HasMaxLength(160);
+        delivery.Property(x => x.Notes).HasMaxLength(500);
+        delivery.HasOne(x => x.SalesOrder).WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        delivery.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
+
+        var deliveryLine = modelBuilder.Entity<OrderDeliveryLine>();
+        deliveryLine.ToTable("order_delivery_lines", table =>
+            table.HasCheckConstraint("CK_order_delivery_lines_quantity", "\"Quantity\" BETWEEN 1 AND 100000"));
+        deliveryLine.HasKey(x => new { x.DeliveryId, x.SalesOrderLineId });
+        deliveryLine.HasOne(x => x.Delivery).WithMany(x => x.Lines).HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
+        deliveryLine.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
     }
 }

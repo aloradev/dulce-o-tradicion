@@ -20,14 +20,14 @@ internal static class ReservationEndpoints
         if (order is null) return Results.NotFound();
         var lineIds = order.Lines.Select(x => x.Id).ToArray();
         var productIds = order.Lines.Select(x => x.ProductId).Distinct().ToArray();
-        var reservations = await db.StockReservations.Where(x => lineIds.Contains(x.SalesOrderLineId))
-            .GroupBy(x => x.SalesOrderLineId).Select(x => new { Id = x.Key, Quantity = x.Sum(y => y.Quantity - y.PreviousQuantity) })
-            .ToDictionaryAsync(x => x.Id, x => x.Quantity, ct);
+        var quantities = await WithFulfillment(db.Set<SalesOrderLine>().Where(x => lineIds.Contains(x.Id)), db)
+            .ToDictionaryAsync(x => x.Id, ct);
         var balances = await InventoryEndpoints.WithBalances(db.Products.AsNoTracking().Where(x => productIds.Contains(x.Id)), db)
             .ToDictionaryAsync(x => x.Id, ct);
         return Results.Ok(order.Lines.OrderBy(x => x.ProductName).ThenBy(x => x.Id).Select(x => new
         {
-            x.Id, x.Sku, x.ProductName, Ordered = x.Quantity, Reserved = reservations.GetValueOrDefault(x.Id),
+            x.Id, x.Sku, x.ProductName, Ordered = x.Quantity, Pending = quantities[x.Id].Pending,
+            Reserved = quantities[x.Id].Reserved,
             balances[x.ProductId].Available
         }));
     }
@@ -51,9 +51,10 @@ internal static class ReservationEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
-            var current = await db.StockReservations.Where(x => x.SalesOrderLineId == lineId)
-                .SumAsync(x => x.Quantity - x.PreviousQuantity, ct);
+            var quantities = await WithFulfillment(db.Set<SalesOrderLine>().Where(x => x.Id == lineId), db).SingleAsync(ct);
+            var current = quantities.Reserved;
             if (current != input.Expected) return Changed();
+            if (input.Quantity > quantities.Pending) return Invalid("La reserva supera las unidades pendientes de entregar.");
             var difference = input.Quantity.Value - current;
             if (difference == 0) return Results.NoContent();
             if (difference > 0)
@@ -94,4 +95,15 @@ internal static class ReservationEndpoints
         Results.ValidationProblem(new Dictionary<string, string[]> { ["quantity"] = [message] });
 
     internal sealed record ReservationInput(Guid Id, int? Expected, int? Quantity);
+
+    internal static IQueryable<Fulfillment> WithFulfillment(IQueryable<SalesOrderLine> lines, OperationsDbContext db) =>
+        from line in lines
+        let delivered = db.OrderDeliveryLines.Where(x => x.SalesOrderLineId == line.Id).Sum(x => x.Quantity)
+        let allocated = db.StockReservations.Where(x => x.SalesOrderLineId == line.Id).Sum(x => x.Quantity - x.PreviousQuantity)
+        select new Fulfillment(line.Id, line.ProductId, line.Sku, line.ProductName, line.Quantity, delivered, allocated - delivered);
+
+    internal sealed record Fulfillment(Guid Id, Guid ProductId, string Sku, string ProductName, int Ordered, int Delivered, int Reserved)
+    {
+        public int Pending => Ordered - Delivered;
+    }
 }

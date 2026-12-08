@@ -69,6 +69,8 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .customer-actions .price-search input { width: 100%; }
 .customer-list .quote-line { flex-wrap: wrap; }
 .customer-list .receipt-history-line { display: block; border: 0; padding: .2rem 0 0; }
+.order-deliveries .customer-list { overflow-wrap: anywhere; }
+.order-deliveries input[type="number"] { max-width: 10rem; }
 .quote-line label { max-width: 12rem; }
 .quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }
 .quote-notes textarea { width: 100%; border: 1px solid #748176; border-radius: .45rem; padding: .6rem .75rem; }

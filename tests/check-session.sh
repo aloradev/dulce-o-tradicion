@@ -245,3 +245,66 @@ shortfall_count=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$shortfall_count" "$count_url")" = 204
 "${http[@]}" --fail "$base/api/inventory?search=EM-01" |
   jq -e '.items[0] | .quantity == 0 and .reserved == 1 and .available == 0 and .shortfall == 1'
+
+delivery_login=$(jq -c '.userName = "ci-delivery"' <<< "$payload")
+delivery_staff=$(jq -c '.role = "Delivery"' <<< "$delivery_login")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery_staff" "$base/api/staff")" = 201
+delivery_id=$(cat /proc/sys/kernel/random/uuid)
+delivery=$(jq -nc --arg id "$delivery_id" --arg line "$line_id" +  '{id:$id,recipient:"Recepción del hotel",notes:"Entrega parcial",lines:[{salesOrderLineId:$line,quantity:1}]}')
+delivery_url="$base/api/delivery-orders/$direct_id/deliveries"
+second_delivery=$(jq -c --arg line "$second_line" '.lines[0].salesOrderLineId = $line' <<< "$delivery")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$second_delivery" "$base/api/delivery-orders/$order_id/deliveries")" = 409
+"${http[@]}" --fail "$base/api/delivery-orders/$order_id/deliveries" |
+  jq -e '.lines[0] | .reserved == 1 and .deliverable == 0 and .delivered == 0'
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 409
+
+recount=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id,expectedQuantity:0,countedQuantity:4,reason:"Reposición"}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$recount" "$count_url")" = 204
+delivery_reserve=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .quantity = 3' <<< "$reserve")
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$delivery_reserve" "$reserve_url")" = 204
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204
+token=$(csrf)
+test "$(status "$delivery_url")" = 403
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 403
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery_login" "$base/api/auth/login")" = 204
+token=$(csrf)
+test "$(status "$base/api/orders/$direct_id")" = 403
+test "$(status "$base/api/orders/$direct_id/reservations")" = 403
+"${http[@]}" --fail "$base/api/delivery-orders/$direct_id" |
+  jq -e '(keys | sort) == ["createdAt","customerName","customerReference","id","number"]'
+test "$(status --json "$delivery" "$delivery_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$second_delivery" "$delivery_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 200
+changed_delivery=$(jq -c '.recipient = "Otro destinatario"' <<< "$delivery")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_delivery" "$delivery_url")" = 409
+"${http[@]}" --fail "$delivery_url" |
+  jq -e '.lines[0] | .delivered == 1 and .reserved == 2 and .pending == 2 and (has("unitPrice") | not)'
+
+final_delivery=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .lines[0].quantity = 2' <<< "$delivery")
+over_delivery=$(jq -c '.lines[0].quantity = 3' <<< "$final_delivery")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$over_delivery" "$delivery_url")" = 409
+competing_delivery=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$final_delivery")
+delivery_status() {
+  curl -sS --cacert "$work/cert.pem" -b "$work/cookies" -o /dev/null -w '%{http_code}\n' \
+    -H "X-CSRF-TOKEN: $token" --json "$1" "$delivery_url"
+}
+competing_statuses=$(delivery_status "$final_delivery" & delivery_status "$competing_delivery" & wait)
+test "$(sort <<< "$competing_statuses")" = $'201\n409'
+"${http[@]}" --fail "$delivery_url" |
+  jq -e '(.items | length) == 2 and .items[1].recipient == "Recepción del hotel" and
+    (.lines[0] | .delivered == 3 and .reserved == 0 and .pending == 0)'
+test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
+token=$(csrf)
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$payload" "$base/api/auth/login")" = 204
+token=$(csrf)
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" |
+  jq -e '.items[0] | .quantity == 1 and .reserved == 1 and .available == 0 and .shortfall == 0'
+"${http[@]}" --fail "$base/api/inventory/$product_id/exits" |
+  jq -e '(.items | length) == 2 and ([.items[].quantity] | add) == 3'
+reopen_reservation=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$reserve")
+test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reopen_reservation" "$reserve_url")" = 400
