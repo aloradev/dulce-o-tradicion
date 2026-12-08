@@ -18,6 +18,7 @@ internal static class DeliveryEndpoints
         group.MapGet("/{orderId:guid}", GetOrderAsync);
         group.MapGet("/{orderId:guid}/deliveries", ListAsync);
         group.MapPost("/{orderId:guid}/deliveries", RegisterAsync).AddEndpointFilter(SessionAccess.CheckCsrf);
+        DeliveryIncidentEndpoints.Map(group);
     }
 
     private static async Task<IResult> ListOrdersAsync(int? page, string? search, OperationsDbContext db, CancellationToken ct)

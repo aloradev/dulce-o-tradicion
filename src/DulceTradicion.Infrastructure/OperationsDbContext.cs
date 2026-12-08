@@ -20,6 +20,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<StockReservation> StockReservations => Set<StockReservation>();
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
     public DbSet<OrderDeliveryLine> OrderDeliveryLines => Set<OrderDeliveryLine>();
+    public DbSet<DeliveryIncident> DeliveryIncidents => Set<DeliveryIncident>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -187,5 +188,13 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         deliveryLine.HasKey(x => new { x.DeliveryId, x.SalesOrderLineId });
         deliveryLine.HasOne(x => x.Delivery).WithMany(x => x.Lines).HasForeignKey(x => x.DeliveryId).OnDelete(DeleteBehavior.Restrict);
         deliveryLine.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
+
+        var incident = modelBuilder.Entity<DeliveryIncident>();
+        incident.ToTable("delivery_incidents");
+        incident.Property(x => x.Reason).HasMaxLength(40);
+        incident.Property(x => x.Details).HasMaxLength(500);
+        incident.HasIndex(x => new { x.SalesOrderId, x.RecordedAt, x.Id });
+        incident.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        incident.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

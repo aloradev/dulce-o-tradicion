@@ -134,6 +134,40 @@ namespace DulceTradicion.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.DeliveryIncident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SalesOrderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("SalesOrderId", "RecordedAt", "Id");
+
+                    b.ToTable("delivery_incidents", "dulce");
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryCount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -743,6 +777,21 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.DeliveryIncident", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.StaffAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.SalesOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.InventoryCount", b =>

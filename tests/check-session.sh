@@ -250,8 +250,10 @@ delivery_login=$(jq -c '.userName = "ci-delivery"' <<< "$payload")
 delivery_staff=$(jq -c '.role = "Delivery"' <<< "$delivery_login")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery_staff" "$base/api/staff")" = 201
 delivery_id=$(cat /proc/sys/kernel/random/uuid)
-delivery=$(jq -nc --arg id "$delivery_id" --arg line "$line_id" +  '{id:$id,recipient:"Recepción del hotel",notes:"Entrega parcial",lines:[{salesOrderLineId:$line,quantity:1}]}')
+delivery=$(jq -nc --arg id "$delivery_id" --arg line "$line_id" '{id:$id,recipient:"Recepción del hotel",notes:"Entrega parcial",lines:[{salesOrderLineId:$line,quantity:1}]}')
 delivery_url="$base/api/delivery-orders/$direct_id/deliveries"
+incident_url="$base/api/delivery-orders/$direct_id/incidents"
+incident=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id,reason:"RecipientUnavailable",details:"Recepción cerrada"}')
 second_delivery=$(jq -c --arg line "$second_line" '.lines[0].salesOrderLineId = $line' <<< "$delivery")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$second_delivery" "$base/api/delivery-orders/$order_id/deliveries")" = 409
 "${http[@]}" --fail "$base/api/delivery-orders/$order_id/deliveries" |
@@ -268,6 +270,8 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/
 token=$(csrf)
 test "$(status "$delivery_url")" = 403
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 403
+test "$(status "$incident_url")" = 403
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$incident" "$incident_url")" = 403
 test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery_login" "$base/api/auth/login")" = 204
@@ -282,6 +286,15 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 200
 changed_delivery=$(jq -c '.recipient = "Otro destinatario"' <<< "$delivery")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_delivery" "$delivery_url")" = 409
+test "$(status --json "$incident" "$incident_url")" = 400
+invalid_incident=$(jq -c '.reason = "Unknown"' <<< "$incident")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$invalid_incident" "$incident_url")" = 400
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$incident" "$incident_url")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$incident" "$incident_url")" = 200
+changed_incident=$(jq -c '.details = "Otro detalle"' <<< "$incident")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_incident" "$incident_url")" = 409
+"${http[@]}" --fail "$incident_url" |
+  jq -e '(.items | length) == 1 and .items[0].reason == "RecipientUnavailable" and .items[0].details == "Recepción cerrada"'
 "${http[@]}" --fail "$delivery_url" |
   jq -e '.lines[0] | .delivered == 1 and .reserved == 2 and .pending == 2 and (has("unitPrice") | not)'
 
