@@ -3,6 +3,7 @@ import { DirectOrderForm } from './DirectOrderForm'
 import { OrderReservations } from './OrderReservations'
 import { OrderDeliveries } from './OrderDeliveries'
 import { DeliveryIncidents } from './DeliveryIncidents'
+import { OrderInvoices } from './OrderInvoices'
 
 type OrderRow = {
   id: string
@@ -124,6 +125,7 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
       <OrderDeliveries key={order.id} orderId={order.id} onExpired={onExpired}
         stockRevision={stockRevision} onStockChange={refreshStock}/>
       <DeliveryIncidents key={'incidents-' + order.id} orderId={order.id} onExpired={onExpired}/>
+      {!deliveryOnly && <OrderInvoices key={'invoices-' + order.id} orderId={order.id} onExpired={onExpired}/>}
     </> : rows && <>
       {rows.items.length === 0 ? <p role="status">{query.search ? 'No se encontraron pedidos.' :
         'Aún no hay pedidos.'}</p> :

@@ -21,6 +21,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
     public DbSet<OrderDeliveryLine> OrderDeliveryLines => Set<OrderDeliveryLine>();
     public DbSet<DeliveryIncident> DeliveryIncidents => Set<DeliveryIncident>();
+    public DbSet<OrderInvoice> OrderInvoices => Set<OrderInvoice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -196,5 +197,21 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         incident.HasIndex(x => new { x.SalesOrderId, x.RecordedAt, x.Id });
         incident.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
         incident.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.RecordedById).OnDelete(DeleteBehavior.Restrict);
+
+        var invoice = modelBuilder.Entity<OrderInvoice>();
+        invoice.ToTable("order_invoices");
+        invoice.HasKey(x => x.FiscalId);
+        invoice.Property(x => x.FiscalId).ValueGeneratedNever();
+        invoice.Property(x => x.IssuedAt).HasColumnType("timestamp without time zone");
+        invoice.Property(x => x.IssuerTaxId).HasMaxLength(13);
+        invoice.Property(x => x.ReceiverTaxId).HasMaxLength(13);
+        invoice.Property(x => x.Series).HasMaxLength(25);
+        invoice.Property(x => x.Folio).HasMaxLength(40);
+        invoice.Property(x => x.Subtotal).HasPrecision(24, 6);
+        invoice.Property(x => x.Total).HasPrecision(24, 6);
+        invoice.Property(x => x.ContentHash).HasMaxLength(64);
+        invoice.HasIndex(x => new { x.SalesOrderId, x.IssuedAt, x.FiscalId });
+        invoice.HasOne<SalesOrder>().WithMany().HasForeignKey(x => x.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
+        invoice.HasOne<StaffAccount>().WithMany().HasForeignKey(x => x.ImportedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

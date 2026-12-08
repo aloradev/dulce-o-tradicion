@@ -300,6 +300,67 @@ namespace DulceTradicion.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DulceTradicion.Infrastructure.OrderInvoice", b =>
+                {
+                    b.Property<Guid>("FiscalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Folio")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ImportedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("IssuerTaxId")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<string>("ReceiverTaxId")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<Guid>("SalesOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Series")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)");
+
+                    b.Property<byte[]>("Xml")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("FiscalId");
+
+                    b.HasIndex("ImportedById");
+
+                    b.HasIndex("SalesOrderId", "IssuedAt", "FiscalId");
+
+                    b.ToTable("order_invoices", "dulce");
+                });
+
             modelBuilder.Entity("DulceTradicion.Infrastructure.ProductCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -866,6 +927,21 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.Navigation("Delivery");
 
                     b.Navigation("SalesOrderLine");
+                });
+
+            modelBuilder.Entity("DulceTradicion.Infrastructure.OrderInvoice", b =>
+                {
+                    b.HasOne("DulceTradicion.Infrastructure.StaffAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ImportedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DulceTradicion.Infrastructure.SalesOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.PurchaseReceipt", b =>

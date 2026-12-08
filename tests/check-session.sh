@@ -37,7 +37,7 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json '{"userName":"ci-admin","passwor
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$payload" "$base/api/auth/login")" = 204
 "${http[@]}" --fail "$base/api/auth/me" | jq -e '.name == "ci-admin" and .roles == ["Admin"]'
 token=$(csrf)
-customer='{"legalName":"Hotel de prueba","tradeName":"Hotel Costero","active":true,"creditDays":30}'
+customer='{"legalName":"Hotel de prueba","tradeName":"Hotel Costero","taxId":"XAXX010101000","active":true,"creditDays":30}'
 test "$(status --json "$customer" "$base/api/customers")" = 400
 saved=$("${http[@]}" --fail -H "X-CSRF-TOKEN: $token" --json "$customer" "$base/api/customers")
 customer_id=$(jq -er .id <<< "$saved")
@@ -278,6 +278,7 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery_login" "$base/api/aut
 token=$(csrf)
 test "$(status "$base/api/orders/$direct_id")" = 403
 test "$(status "$base/api/orders/$direct_id/reservations")" = 403
+test "$(status "$base/api/orders/$direct_id/invoices")" = 403
 "${http[@]}" --fail "$base/api/delivery-orders/$direct_id" |
   jq -e '(keys | sort) == ["createdAt","customerName","customerReference","id","number"]'
 test "$(status --json "$delivery" "$delivery_url")" = 400
@@ -321,3 +322,27 @@ token=$(csrf)
   jq -e '(.items | length) == 2 and ([.items[].quantity] | add) == 3'
 reopen_reservation=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$reserve")
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reopen_reservation" "$reserve_url")" = 400
+
+invoice_url="$base/api/orders/$direct_id/invoices"
+invoice_id=$(cat /proc/sys/kernel/random/uuid)
+invoice_xml=$(cat <<XML
+<c:Comprobante xmlns:c="http://www.sat.gob.mx/cfd/4" xmlns:t="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" TipoDeComprobante="I" Moneda="MXN" Fecha="2026-12-08T12:00:00" Folio="100" Sello="AAAA" SubTotal="450.00" Total="522.00">
+  <c:Emisor Rfc="AAA010101AAA"/>
+  <c:Receptor Rfc="XAXX010101000"/>
+  <c:Complemento><t:TimbreFiscalDigital Version="1.1" UUID="$invoice_id" FechaTimbrado="2026-12-08T11:00:01" SelloCFD="AAAA" SelloSAT="BBBB"/></c:Complemento>
+</c:Comprobante>
+XML
+)
+test "$(status -H 'Content-Type: application/xml' --data-binary "$invoice_xml" "$invoice_url")" = 400
+invoice_status() {
+  status -H "X-CSRF-TOKEN: $token" -H 'Content-Type: application/xml' --data-binary "$1" "$2"
+}
+test "$(invoice_status "${invoice_xml/XAXX010101000/XEXX010101000}" "$invoice_url")" = 400
+test "$(invoice_status "$invoice_xml" "$invoice_url")" = 201
+test "$(invoice_status "$invoice_xml" "$invoice_url")" = 200
+test "$(invoice_status "${invoice_xml/522.00/523.00}" "$invoice_url")" = 409
+test "$(invoice_status "$invoice_xml" "$base/api/orders/$order_id/invoices")" = 409
+test "$(status "$base/api/orders/$order_id/invoices/$invoice_id/xml")" = 404
+"${http[@]}" --fail "$invoice_url" |
+  jq -e --arg id "$invoice_id" '(.items | length) == 1 and .items[0].fiscalId == $id and .items[0].total == "522.00"'
+test "$("${http[@]}" --fail "$invoice_url/$invoice_id/xml")" = "$invoice_xml"
