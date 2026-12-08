@@ -48,6 +48,8 @@ function App() {
   const [userName, setUserName] = useState('')
   const [password, setPassword] = useState('')
   const [signedOut, setSignedOut] = useState(false)
+  const [sectionsOpen, setSectionsOpen] = useState(false)
+  const sectionsToggle = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
   const sessionChannel = useRef<BroadcastChannel | null>(null)
   const sessionVersion = useRef(0)
@@ -58,6 +60,7 @@ function App() {
     setPassword('')
     setVisible(false)
     setSignedOut(true)
+    setSectionsOpen(false)
     setSection('dashboard')
     setLinkedOrder(null)
     setLinkedPurchase(null)
@@ -117,6 +120,7 @@ function App() {
       setUserName('')
       setPassword('')
       setVisible(false)
+      setSectionsOpen(false)
       setSection(current.roles.includes('Admin') ? 'dashboard' :
         current.roles.includes('Purchasing') ? 'suppliers' : current.roles.includes('Delivery') ? 'deliveries' : 'account')
       setSession(current)
@@ -160,9 +164,19 @@ function App() {
   return <>
     <a className="skip-link" href="#main-content">Ir al contenido principal</a>
     {session ? <div className="workspace">
-      <aside className="sidebar">
+      <aside className="sidebar" onKeyDown={event => {
+        if (event.key !== 'Escape' || !sectionsOpen) return
+        setSectionsOpen(false)
+        sectionsToggle.current?.focus()
+      }}>
         <Brand />
-        <nav aria-label="Secciones del panel">
+        <button className="sections-toggle" type="button" ref={sectionsToggle}
+          aria-expanded={sectionsOpen} aria-controls="workspace-sections"
+          onClick={() => setSectionsOpen(open => !open)}>
+          <span>Secciones</span>
+          <strong>{allowedNavigation.find(item => item.id === activeSection)?.label}</strong>
+        </button>
+        <nav id="workspace-sections" aria-label="Secciones del panel">
           {allowedNavigation.map(item =>
             <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined}
               onClick={() => {
@@ -171,7 +185,11 @@ function App() {
                   setLinkedPurchase(null)
                 }
                 setSection(item.id)
-                requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+                setSectionsOpen(false)
+                requestAnimationFrame(() => {
+                  const target = main.current?.querySelector<HTMLElement>('h1[tabindex]') ?? main.current
+                  target?.focus()
+                })
               }}>{item.label}</button>
           )}
         </nav>
