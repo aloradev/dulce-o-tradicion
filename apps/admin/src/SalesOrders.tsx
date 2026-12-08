@@ -4,6 +4,7 @@ import { OrderReservations } from './OrderReservations'
 import { OrderDeliveries } from './OrderDeliveries'
 import { DeliveryIncidents } from './DeliveryIncidents'
 import { OrderInvoices } from './OrderInvoices'
+import { OrderFinancialSummary } from './OrderFinancialSummary'
 
 type OrderRow = {
   id: string
@@ -36,6 +37,7 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [stockRevision, setStockRevision] = useState(0)
+  const [financialRevision, setFinancialRevision] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -125,7 +127,11 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
       <OrderDeliveries key={order.id} orderId={order.id} onExpired={onExpired}
         stockRevision={stockRevision} onStockChange={refreshStock}/>
       <DeliveryIncidents key={'incidents-' + order.id} orderId={order.id} onExpired={onExpired}/>
-      {!deliveryOnly && <OrderInvoices key={'invoices-' + order.id} orderId={order.id} onExpired={onExpired}/>}
+      {!deliveryOnly && <>
+        <OrderFinancialSummary key={order.id} orderId={order.id} revision={financialRevision} onExpired={onExpired}/>
+        <OrderInvoices key={'invoices-' + order.id} orderId={order.id} onExpired={onExpired}
+          onFinancialChange={() => setFinancialRevision(value => value + 1)}/>
+      </>}
     </> : rows && <>
       {rows.items.length === 0 ? <p role="status">{query.search ? 'No se encontraron pedidos.' :
         'Aún no hay pedidos.'}</p> :

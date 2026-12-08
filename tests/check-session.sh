@@ -279,6 +279,7 @@ token=$(csrf)
 test "$(status "$base/api/orders/$direct_id")" = 403
 test "$(status "$base/api/orders/$direct_id/reservations")" = 403
 test "$(status "$base/api/orders/$direct_id/invoices")" = 403
+test "$(status "$base/api/orders/$direct_id/financial-summary")" = 403
 test "$(status "$base/api/receivables")" = 403
 test "$(status "$base/api/dashboard")" = 403
 "${http[@]}" --fail "$base/api/delivery-orders/$direct_id" |
@@ -360,6 +361,10 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$payment_url")" = 20
 changed_payment=$(jq -c '.amount = "101.00"' <<< "$payment")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_payment" "$payment_url")" = 409
 "${http[@]}" --fail "$invoice_url" | jq -e '.items[0] | .paid == "100.25" and .balance == "421.75"'
+financial_url="$base/api/orders/$direct_id/financial-summary"
+"${http[@]}" --fail "$financial_url" | jq -e '
+  .salesSubtotal == "450.00" and .purchaseSubtotal == "210.75" and .receivedPurchaseSubtotal == "140.50" and
+  .pendingPurchaseSubtotal == "70.25" and .invoiced == "522.00" and .collected == "100.25" and .receivable == "421.75"'
 "${http[@]}" --fail "$base/api/receivables?search=Hotel%20Costero" |
   jq -e --arg id "$invoice_id" --arg order "$direct_id" '
     .summary == {count:1,total:"522.00",paid:"100.25",balance:"421.75"} and
@@ -398,3 +403,13 @@ test "$(sort <<< "$racing_payments")" = $'201\n409'
     .activity.deliveries == 2 and .activity.collected == "522.00" and
     .current.ordersPending == 1 and .current.receivables == "0.00" and
     (.pendingOrders | length == 1 and .[0].id == $order)'
+"${http[@]}" --fail "$base/api/orders/$order_id/financial-summary" | jq -e '
+  .purchaseSubtotal == "0.00" and .receivedPurchaseSubtotal == "0.00" and .invoiced == "0.00" and .receivable == "0.00"'
+test "$(status "$base/api/orders/00000000-0000-0000-0000-000000000000/financial-summary")" = 404
+second_invoice_id=$(cat /proc/sys/kernel/random/uuid)
+second_invoice_xml=${invoice_xml/"$invoice_id"/"$second_invoice_id"}
+second_invoice_xml=${second_invoice_xml/522.00/11.50}
+second_invoice_xml=${second_invoice_xml/450.00/10.00}
+test "$(invoice_status "$second_invoice_xml" "$invoice_url")" = 201
+"${http[@]}" --fail "$financial_url" | jq -e '
+  .purchaseSubtotal == "210.75" and .invoiced == "533.50" and .collected == "522.00" and .receivable == "11.50"'

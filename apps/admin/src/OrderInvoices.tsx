@@ -9,7 +9,11 @@ type Invoice = {
 type Page = { items: Invoice[]; hasNext: boolean }
 const maxXmlBytes = 1_048_576
 
-export function OrderInvoices({ orderId, onExpired }: { orderId: string; onExpired: () => Promise<void> }) {
+export function OrderInvoices({ orderId, onExpired, onFinancialChange }: {
+  orderId: string
+  onExpired: () => Promise<void>
+  onFinancialChange: () => void
+}) {
   const endpoint = '/api/orders/' + orderId + '/invoices'
   const [query, setQuery] = useState({ page: 1 })
   const [data, setData] = useState<Page>()
@@ -63,6 +67,7 @@ export function OrderInvoices({ orderId, onExpired }: { orderId: string; onExpir
       if (fileInput.current) fileInput.current.value = ''
       setNotice(response.status === 201 ? 'Factura vinculada al pedido.' : 'Esta factura ya estaba vinculada al pedido.')
       setQuery({ page: 1 })
+      onFinancialChange()
     } catch (cause) {
       setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message :
         'No se pudo confirmar la importación. Puedes reintentar con el mismo archivo.')
@@ -89,7 +94,10 @@ export function OrderInvoices({ orderId, onExpired }: { orderId: string; onExpir
       <p>Factura {[selected.series, selected.folio].filter(Boolean).join(' ') || selected.fiscalId}</p>
       {loadError && <p role="alert">No se pudo actualizar el saldo de la factura.</p>}
       <InvoicePayments key={selected.fiscalId} endpoint={endpoint + '/' + selected.fiscalId + '/payments'}
-      balance={selected.balance} onRecorded={() => setQuery({ ...query })} onExpired={onExpired}
+      balance={selected.balance} onRecorded={() => {
+        setQuery({ ...query })
+        onFinancialChange()
+      }} onExpired={onExpired}
       onClose={() => { setSelectedId(undefined); requestAnimationFrame(() => heading.current?.focus()) }}/>
       </>
       : loading ? <p role="status">Consultando facturas.</p> : loadError ? <>
