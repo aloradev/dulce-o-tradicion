@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { formatMxn as money } from './money'
 
 type Status = 'pending' | 'settled' | 'all'
 type Amounts = { total: string; paid: string; balance: string }
@@ -14,11 +15,6 @@ type Receivable = Amounts & {
 }
 type Page = { items: Receivable[]; summary: Amounts & { count: number }; hasNext: boolean }
 const units = new Intl.NumberFormat('es-MX')
-
-function money(amount: string) {
-  const [whole, fraction] = amount.split('.')
-  return '$ ' + units.format(BigInt(whole)) + '.' + fraction + ' MXN'
-}
 
 export function Receivables({ onExpired, onOrder }: {
   onExpired: () => Promise<void>

@@ -280,6 +280,7 @@ test "$(status "$base/api/orders/$direct_id")" = 403
 test "$(status "$base/api/orders/$direct_id/reservations")" = 403
 test "$(status "$base/api/orders/$direct_id/invoices")" = 403
 test "$(status "$base/api/receivables")" = 403
+test "$(status "$base/api/dashboard")" = 403
 "${http[@]}" --fail "$base/api/delivery-orders/$direct_id" |
   jq -e '(keys | sort) == ["createdAt","customerName","customerReference","id","number"]'
 test "$(status --json "$delivery" "$delivery_url")" = 400
@@ -349,7 +350,7 @@ test "$(status "$base/api/orders/$order_id/invoices/$invoice_id/xml")" = 404
 test "$("${http[@]}" --fail "$invoice_url/$invoice_id/xml")" = "$invoice_xml"
 
 payment_url="$invoice_url/$invoice_id/payments"
-payment=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id,amount:"100.25",receivedOn:"2025-12-08",reference:"Transferencia 001"}')
+payment=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" --arg date "$(TZ=America/Cancun date +%F)" '{id:$id,amount:"100.25",receivedOn:$date,reference:"Transferencia 001"}')
 test "$(status --json "$payment" "$payment_url")" = 400
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$base/api/orders/$order_id/invoices/$invoice_id/payments")" = 404
 future_payment=$(jq -c '.receivedOn = "9999-01-01"' <<< "$payment")
@@ -368,6 +369,13 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_payment" "$payment_url
 "${http[@]}" --fail "$base/api/receivables?search=sin-coincidencias" |
   jq -e '.summary.count == 0 and .summary.balance == "0.00" and .items == []'
 test "$(status "$base/api/receivables?status=unknown")" = 400
+test "$(status "$base/api/dashboard?days=0")" = 400
+"${http[@]}" --fail "$base/api/dashboard?days=7" |
+  jq -e --arg order "$order_id" '
+    .activity.orders == 2 and .activity.deliveries == 2 and .activity.collected == "100.25" and
+    .activity.invoiced == (if .from <= "2026-12-08" and .through >= "2026-12-08" then "522.00" else "0.00" end) and
+    .current.ordersPending == 1 and .current.receivables == "421.75" and
+    (.pendingOrders | length == 1 and .[0].id == $order)'
 "${http[@]}" --fail "$payment_url" |
   jq -e '(.items | length) == 1 and (.items[0] | .amount == "100.25" and .reference == "Transferencia 001")'
 overpayment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .amount = "421.76"' <<< "$payment")
@@ -385,3 +393,8 @@ test "$(sort <<< "$racing_payments")" = $'201\n409'
   jq -e '.summary.count == 0 and .items == []'
 "${http[@]}" --fail "$base/api/receivables?status=settled&search=100" |
   jq -e --arg id "$invoice_id" '.summary.count == 1 and .summary.paid == "522.00" and .items[0].fiscalId == $id'
+"${http[@]}" --fail "$base/api/dashboard" |
+  jq -e --arg order "$order_id" '
+    .activity.deliveries == 2 and .activity.collected == "522.00" and
+    .current.ordersPending == 1 and .current.receivables == "0.00" and
+    (.pendingOrders | length == 1 and .[0].id == $order)'

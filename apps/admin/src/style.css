@@ -81,6 +81,8 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .account-details dt { color: var(--ink-muted); }
 .account-details dd { margin: .2rem 0 0; }
 .password-settings { margin-top: 1.35rem; }
+.dashboard-period { display: block; max-width: 16rem; }
+.dashboard-period select { margin-top: .3rem; }
 .receivables-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .75rem; }
 .receivables-filters input, .receivables-filters select { margin-top: .3rem; }
 .receivables-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; margin-block: 1.2rem; }

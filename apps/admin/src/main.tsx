@@ -7,13 +7,15 @@ import { ClientPrices } from './ClientPrices'
 import { Quotes } from './Quotes'
 import { SalesOrders } from './SalesOrders'
 import { Receivables } from './Receivables'
+import { Dashboard } from './Dashboard'
 import { Purchases } from './Purchases'
 import { Inventory } from './Inventory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import './style.css'
 
-type Section = 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'deliveries' | 'receivables' | 'purchases' | 'inventory' | 'staff' | 'account'
+type Section = 'dashboard' | 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'deliveries' | 'receivables' | 'purchases' | 'inventory' | 'staff' | 'account'
 const navigation: { id: Section; label: string }[] = [
+  { id: 'dashboard', label: 'Panel operativo' },
   { id: 'customers', label: 'Clientes y hoteles' },
   { id: 'suppliers', label: 'Proveedores' },
   { id: 'catalog', label: 'Productos y categorías' },
@@ -37,7 +39,7 @@ function Brand() {
 
 function App() {
   const [session, setSession] = useState<Session | null>()
-  const [section, setSection] = useState<Section>('customers')
+  const [section, setSection] = useState<Section>('dashboard')
   const [linkedOrder, setLinkedOrder] = useState<string | null>(null)
   const [linkedPurchase, setLinkedPurchase] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -56,7 +58,7 @@ function App() {
     setPassword('')
     setVisible(false)
     setSignedOut(true)
-    setSection('customers')
+    setSection('dashboard')
     setLinkedOrder(null)
     setLinkedPurchase(null)
     setError('')
@@ -115,7 +117,7 @@ function App() {
       setUserName('')
       setPassword('')
       setVisible(false)
-      setSection(current.roles.includes('Admin') ? 'customers' :
+      setSection(current.roles.includes('Admin') ? 'dashboard' :
         current.roles.includes('Purchasing') ? 'suppliers' : current.roles.includes('Delivery') ? 'deliveries' : 'account')
       setSession(current)
       requestAnimationFrame(() => main.current?.focus())
@@ -148,6 +150,12 @@ function App() {
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
     purchasing ? 'suppliers' : delivery ? 'deliveries' : 'account'
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
+
+  function openOrder(id: string) {
+    setLinkedOrder(id)
+    setSection('orders')
+    requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+  }
 
   return <>
     <a className="skip-link" href="#main-content">Ir al contenido principal</a>
@@ -182,17 +190,13 @@ function App() {
           {activeSection === 'staff' && <StaffAccess />}
           {activeSection === 'catalog' && <ProductCatalog onExpired={refresh} />}
           {activeSection === 'prices' && <ClientPrices onExpired={refresh} />}
-          {activeSection === 'quotes' && <Quotes onExpired={refresh} onOrder={id => {
-            setLinkedOrder(id)
-            setSection('orders')
-            requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
-          }} />}
-          {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
-          {activeSection === 'receivables' && <Receivables onExpired={refresh} onOrder={id => {
-            setLinkedOrder(id)
-            setSection('orders')
+          {activeSection === 'dashboard' && <Dashboard onExpired={refresh} onOrder={openOrder} onReceivables={() => {
+            setSection('receivables')
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
           }}/>}
+          {activeSection === 'quotes' && <Quotes onExpired={refresh} onOrder={openOrder} />}
+          {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
+          {activeSection === 'receivables' && <Receivables onExpired={refresh} onOrder={openOrder}/>}
           {activeSection === 'deliveries' && <SalesOrders initialId={null} onExpired={refresh} deliveryOnly />}
           {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
           {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh} onPurchase={id => {

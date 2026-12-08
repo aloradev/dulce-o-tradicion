@@ -55,7 +55,7 @@ internal static class ReceivableEndpoints
             .Skip((current - 1) * pageSize).Take(pageSize + 1).ToListAsync(ct);
         await transaction.CommitAsync(ct);
 
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Cancun").DateTime);
+        var today = BusinessCalendar.LocalDate(DateTimeOffset.UtcNow);
         var total = summary?.Total ?? 0m;
         var paid = summary?.Paid ?? 0m;
         response.Headers.CacheControl = "no-store";

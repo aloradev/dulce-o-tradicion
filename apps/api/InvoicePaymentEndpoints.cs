@@ -41,7 +41,7 @@ internal static class InvoicePaymentEndpoints
         if (input.Id == Guid.Empty) return Results.BadRequest();
         if (input.Amount <= 0 || input.Amount >= 1_000_000_000_000_000_000m || decimal.Round(input.Amount, 6) != input.Amount)
             return Invalid("amount", "Captura un importe positivo con hasta seis decimales.");
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Cancun").DateTime);
+        var today = BusinessCalendar.LocalDate(DateTimeOffset.UtcNow);
         if (input.ReceivedOn is null || input.ReceivedOn > today)
             return Invalid("receivedOn", "Captura la fecha en la que recibiste el pago, hasta el día de hoy.");
         var reference = string.IsNullOrWhiteSpace(input.Reference) ? null : input.Reference.Trim();

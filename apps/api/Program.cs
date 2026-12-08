@@ -50,6 +50,7 @@ app.MapClientPrices();
 app.MapQuotes();
 app.MapOrders();
 app.MapReceivables();
+app.MapDashboard();
 app.MapDeliveries();
 app.MapPurchases();
 app.MapInventory();
