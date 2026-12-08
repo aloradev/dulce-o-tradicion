@@ -21,13 +21,27 @@ internal static class DeliveryEndpoints
         DeliveryIncidentEndpoints.Map(group);
     }
 
-    private static async Task<IResult> ListOrdersAsync(int? page, string? search, OperationsDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListOrdersAsync(int? page, string? search, string? status,
+        OperationsDbContext db, CancellationToken ct)
     {
         var current = page ?? 1;
-        if (current is < 1 or > int.MaxValue / PageSize || search?.Length > 160) return Results.BadRequest();
-        var rows = await OrderEndpoints.SearchOrders(db.SalesOrders.AsNoTracking(), search)
-            .OrderByDescending(x => x.Number).Skip((current - 1) * PageSize).Take(PageSize + 1)
-            .Select(x => new { x.Id, x.Number, x.CustomerName, x.CustomerReference, x.CreatedAt }).ToListAsync(ct);
+        if (current is < 1 or > int.MaxValue / PageSize || search?.Length > 160 ||
+            status is not (null or "pending" or "complete" or "all")) return Results.BadRequest();
+        var query = OrderEndpoints.SearchOrders(db.SalesOrders.AsNoTracking(), search)
+            .Select(x => new
+            {
+                x.Id, x.Number, x.CustomerName, x.CustomerReference, x.CreatedAt,
+                Pending = x.Lines.Sum(line => (long)line.Quantity) -
+                    db.OrderDeliveryLines.Where(line => line.Delivery.SalesOrderId == x.Id).Sum(line => (long)line.Quantity)
+            });
+        query = status switch
+        {
+            "pending" => query.Where(x => x.Pending > 0),
+            "complete" => query.Where(x => x.Pending == 0),
+            _ => query
+        };
+        var sorted = status == "pending" ? query.OrderBy(x => x.Number) : query.OrderByDescending(x => x.Number);
+        var rows = await sorted.Skip((current - 1) * PageSize).Take(PageSize + 1).ToListAsync(ct);
         return Results.Ok(new { items = rows.Take(PageSize), hasNext = rows.Count > PageSize });
     }
 

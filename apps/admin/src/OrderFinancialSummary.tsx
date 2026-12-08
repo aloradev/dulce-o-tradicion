@@ -11,10 +11,11 @@ type Summary = {
   receivable: string
 }
 
-export function OrderFinancialSummary({ orderId, revision, onExpired }: {
+export function OrderFinancialSummary({ orderId, revision, onExpired, onBalance }: {
   orderId: string
   revision: number
   onExpired: () => Promise<void>
+  onBalance: (balance: string | undefined) => void
 }) {
   const [attempt, setAttempt] = useState(0)
   const [summary, setSummary] = useState<Summary>()
@@ -30,11 +31,15 @@ export function OrderFinancialSummary({ orderId, revision, onExpired }: {
         if (response.status === 401 && !request.signal.aborted) return await onExpired()
         if (!response.ok) throw new Error()
         const result: Summary = await response.json()
-        if (!request.signal.aborted) setSummary(result)
-      }).catch(() => { if (!request.signal.aborted) setError(true) })
+        if (request.signal.aborted) return
+        setSummary(result)
+        onBalance(result.receivable)
+      }).catch(() => {
+        if (!request.signal.aborted) { setError(true); onBalance(undefined) }
+      })
       .finally(() => { if (!request.signal.aborted) setLoading(false) })
     return () => request.abort()
-  }, [attempt, onExpired, orderId, revision])
+  }, [attempt, onExpired, orderId, revision, onBalance])
 
   return <section className="catalog-filters" aria-labelledby="order-financial-title">
     <h2 className="catalog-form-title" id="order-financial-title">Resumen financiero del pedido</h2>

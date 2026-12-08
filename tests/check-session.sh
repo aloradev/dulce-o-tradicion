@@ -289,6 +289,9 @@ test "$(status "$base/api/receivables")" = 403
 test "$(status "$base/api/dashboard")" = 403
 "${http[@]}" --fail "$base/api/delivery-orders/$direct_id" |
   jq -e '(keys | sort) == ["createdAt","customerName","customerReference","id","number"]'
+"${http[@]}" --fail "$base/api/delivery-orders?status=pending" |
+  jq -e --arg id "$direct_id" 'any(.items[]; .id == $id and .pending == 3 and (has("subtotal") | not))'
+test "$(status "$base/api/delivery-orders?status=invalid")" = 400
 test "$(status --json "$delivery" "$delivery_url")" = 400
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$second_delivery" "$delivery_url")" = 400
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 201
@@ -306,6 +309,8 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_incident" "$incident_u
   jq -e '(.items | length) == 1 and .items[0].reason == "RecipientUnavailable" and .items[0].details == "Recepción cerrada"'
 "${http[@]}" --fail "$delivery_url" |
   jq -e '.lines[0] | .delivered == 1 and .reserved == 2 and .pending == 2 and (has("unitPrice") | not)'
+"${http[@]}" --fail "$base/api/delivery-orders?status=pending" |
+  jq -e --arg id "$direct_id" 'any(.items[]; .id == $id and .pending == 2)'
 
 final_delivery=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .lines[0].quantity = 2' <<< "$delivery")
 over_delivery=$(jq -c '.lines[0].quantity = 3' <<< "$final_delivery")
@@ -320,6 +325,10 @@ test "$(sort <<< "$competing_statuses")" = $'201\n409'
 "${http[@]}" --fail "$delivery_url" |
   jq -e '(.items | length) == 2 and .items[1].recipient == "Recepción del hotel" and
     (.lines[0] | .delivered == 3 and .reserved == 0 and .pending == 0)'
+"${http[@]}" --fail "$base/api/delivery-orders?status=complete" |
+  jq -e --arg id "$direct_id" 'any(.items[]; .id == $id and .pending == 0)'
+"${http[@]}" --fail "$base/api/delivery-orders?status=pending" |
+  jq -e --arg id "$direct_id" 'all(.items[]; .id != $id)'
 test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$payload" "$base/api/auth/login")" = 204

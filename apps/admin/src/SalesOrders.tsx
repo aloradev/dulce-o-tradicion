@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DirectOrderForm } from './DirectOrderForm'
 import { OrderReservations } from './OrderReservations'
-import { OrderDeliveries } from './OrderDeliveries'
+import { OrderDeliveries, type DeliveryProgress } from './OrderDeliveries'
 import { DeliveryIncidents } from './DeliveryIncidents'
 import { OrderInvoices } from './OrderInvoices'
 import { OrderFinancialSummary } from './OrderFinancialSummary'
+import { formatMxn } from './money'
 
 type OrderRow = {
   id: string
@@ -13,6 +14,7 @@ type OrderRow = {
   customerReference: string | null
   createdAt: string
   subtotal?: number
+  pending?: number
 }
 type Order = OrderRow & {
   quoteNumber?: number | null
@@ -21,6 +23,8 @@ type Order = OrderRow & {
 type OrderPage = { items: OrderRow[]; hasNext: boolean }
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', currencyDisplay: 'code' })
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'America/Cancun' })
+const units = new Intl.NumberFormat('es-MX')
+type DeliveryStatus = 'pending' | 'complete' | 'all'
 
 export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
   initialId: string | null
@@ -28,7 +32,9 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
   deliveryOnly?: boolean
 }) {
   const endpoint = deliveryOnly ? '/api/delivery-orders' : '/api/orders'
-  const [query, setQuery] = useState({ search: '', page: 1 })
+  const [query, setQuery] = useState<{ search: string; page: number; status: DeliveryStatus }>({
+    search: '', page: 1, status: deliveryOnly ? 'pending' : 'all',
+  })
   const [selectedId, setSelectedId] = useState(initialId)
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState('')
@@ -38,11 +44,19 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
   const [error, setError] = useState('')
   const [stockRevision, setStockRevision] = useState(0)
   const [financialRevision, setFinancialRevision] = useState(0)
+  const [progress, setProgress] = useState<DeliveryProgress>()
+  const [balance, setBalance] = useState<string>()
   const heading = useRef<HTMLHeadingElement>(null)
+  const deliveryAction = useRef<{ start: () => void }>(null)
+  const incidentAction = useRef<{ start: () => void }>(null)
+  const reservationsSection = useRef<HTMLDivElement>(null)
+  const deliveriesSection = useRef<HTMLDivElement>(null)
+  const invoicesSection = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const request = new AbortController()
     const params = new URLSearchParams({ search: query.search, page: String(query.page) })
+    if (deliveryOnly) params.set('status', query.status)
     const url = selectedId ? endpoint + '/' + selectedId : endpoint + '?' + params
     setLoading(true)
     setError('')
@@ -58,9 +72,10 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
         cause.message : 'Revisa tu conexión e intenta de nuevo.')
     }).finally(() => { if (!request.signal.aborted) setLoading(false) })
     return () => request.abort()
-  }, [endpoint, query, selectedId, onExpired])
+  }, [deliveryOnly, endpoint, query, selectedId, onExpired])
 
   function refreshStock() {
+    setProgress(undefined)
     setStockRevision(previous => previous + 1)
   }
 
@@ -68,6 +83,8 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
     setNotice('')
     setSelectedId(id)
     setOrder(undefined)
+    setProgress(undefined)
+    setBalance(undefined)
     setError('')
     setLoading(true)
     requestAnimationFrame(() => heading.current?.focus())
@@ -75,7 +92,10 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setQuery({ search: String(new FormData(event.currentTarget).get('search')).trim(), page: 1 })
+    const form = new FormData(event.currentTarget)
+    const status = form.get('status')
+    setQuery({ search: String(form.get('search')).trim(), page: 1,
+      status: status === 'pending' || status === 'complete' ? status : 'all' })
   }
 
   return <section className="customer-panel" aria-labelledby="orders-title">
@@ -92,11 +112,18 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
     }}/> : <>
     {selectedId ? <button className="secondary" onClick={() => select(null)}>Volver a pedidos</button> :
       <div className="customer-actions catalog-tabs">
-        <form className="customer-actions" onSubmit={search}>
+        <form className={deliveryOnly ? 'order-queue-filters' : 'customer-actions'} onSubmit={search}>
           <label className="price-search">Buscar por folio, cliente o referencia
             <input type="search" name="search" defaultValue={query.search} maxLength={160}/>
           </label>
-          <button>Buscar</button>
+          {deliveryOnly && <label>Estado de entrega
+            <select className="role-select" name="status" defaultValue={query.status}>
+              <option value="pending">Pendientes</option>
+              <option value="complete">Entregados</option>
+              <option value="all">Todos</option>
+            </select>
+          </label>}
+          <button>{deliveryOnly ? 'Aplicar filtros' : 'Buscar'}</button>
         </form>
         {!deliveryOnly && <button onClick={() => {
           setCreating(true)
@@ -113,6 +140,25 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
         {order.quoteNumber != null && <div><dt>Cotización</dt><dd>{order.quoteNumber}</dd></div>}
         {order.customerReference && <div><dt>Referencia del cliente</dt><dd>{order.customerReference}</dd></div>}
       </dl>
+      <section className="order-overview" aria-labelledby="order-overview-title">
+        <h2 className="catalog-form-title" id="order-overview-title">Seguimiento del pedido</h2>
+        <dl className="order-overview-metrics" aria-live="polite">
+          <div><dt>Pendientes de entrega</dt><dd>{progress ? units.format(progress.pending) + ' u.' : '—'}</dd></div>
+          <div><dt>Entregadas</dt><dd>{progress ? units.format(progress.delivered) + ' de ' + units.format(progress.ordered) + ' u.' : '—'}</dd></div>
+          {deliveryOnly ? <div><dt>Listas para entregar</dt><dd>{progress ? units.format(progress.deliverable) + ' u.' : '—'}</dd></div> :
+            <div><dt>Saldo de facturas vinculadas</dt><dd>{balance === undefined ? '—' : formatMxn(balance)}</dd></div>}
+        </dl>
+        {progress && progress.ordered > 0 && <progress className="order-progress" aria-label="Avance de entrega"
+          value={progress.delivered} max={progress.ordered}/>}
+        {deliveryOnly ? <div className="customer-actions order-quick-actions">
+          <button type="button" disabled={!progress?.deliverable} onClick={() => deliveryAction.current?.start()}>Registrar entrega</button>
+          <button type="button" className="secondary" onClick={() => incidentAction.current?.start()}>Registrar incidencia</button>
+        </div> : <nav className="customer-actions order-quick-actions" aria-label="Secciones del pedido">
+          <button type="button" className="secondary" onClick={() => reservationsSection.current?.focus()}>Inventario y reservas</button>
+          <button type="button" className="secondary" onClick={() => deliveriesSection.current?.focus()}>Entregas</button>
+          <button type="button" className="secondary" onClick={() => invoicesSection.current?.focus()}>Facturación</button>
+        </nav>}
+      </section>
       {!deliveryOnly && order.lines && order.subtotal !== undefined && <>
         <h2 className="catalog-form-title">Partidas</h2>
         <ul className="customer-list">{order.lines.map(line => <li className="quote-line" key={line.productId}>
@@ -121,26 +167,35 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
           <strong>{money.format(line.quantity * line.unitPrice)}</strong>
         </li>)}</ul>
         <p className="quote-total">Subtotal {money.format(order.subtotal)}</p>
-        <OrderReservations key={order.id} orderId={order.id} onExpired={onExpired}
-          stockRevision={stockRevision} onStockChange={refreshStock}/>
+        <div ref={reservationsSection} tabIndex={-1} role="region" aria-label="Inventario y reservas">
+          <OrderReservations key={order.id} orderId={order.id} onExpired={onExpired}
+            stockRevision={stockRevision} onStockChange={refreshStock}/>
+        </div>
       </>}
-      <OrderDeliveries key={order.id} orderId={order.id} onExpired={onExpired}
-        stockRevision={stockRevision} onStockChange={refreshStock}/>
-      <DeliveryIncidents key={'incidents-' + order.id} orderId={order.id} onExpired={onExpired}/>
-      {!deliveryOnly && <>
-        <OrderFinancialSummary key={order.id} orderId={order.id} revision={financialRevision} onExpired={onExpired}/>
+      <div ref={deliveriesSection} tabIndex={-1} role="region" aria-label="Entregas e incidencias">
+        <OrderDeliveries key={order.id} ref={deliveryAction} orderId={order.id} onExpired={onExpired}
+          stockRevision={stockRevision} onStockChange={refreshStock} onProgress={setProgress}/>
+        <DeliveryIncidents key={'incidents-' + order.id} ref={incidentAction} orderId={order.id} onExpired={onExpired}/>
+      </div>
+      {!deliveryOnly && <div ref={invoicesSection} tabIndex={-1} role="region" aria-label="Facturación">
+        <OrderFinancialSummary key={order.id} orderId={order.id} revision={financialRevision} onExpired={onExpired}
+          onBalance={setBalance}/>
         <OrderInvoices key={'invoices-' + order.id} orderId={order.id} onExpired={onExpired}
-          onFinancialChange={() => setFinancialRevision(value => value + 1)}/>
-      </>}
+          onFinancialChange={() => { setBalance(undefined); setFinancialRevision(value => value + 1) }}/>
+      </div>}
     </> : rows && <>
-      {rows.items.length === 0 ? <p role="status">{query.search ? 'No se encontraron pedidos.' :
+      {rows.items.length === 0 ? <p role="status">{deliveryOnly ? 'No hay pedidos con estos filtros.' : query.search ? 'No se encontraron pedidos.' :
         'Aún no hay pedidos.'}</p> :
-        <ul className="customer-list">{rows.items.map(row => <li key={row.id}>
+        <ul className={deliveryOnly ? 'customer-list delivery-queue' : 'customer-list'}>{rows.items.map(row => <li key={row.id}>
           <div><strong>{row.number} · {row.customerName}</strong>
             <p>{date.format(new Date(row.createdAt))}{row.subtotal !== undefined && ' · ' + money.format(row.subtotal)}
               {row.customerReference && ' · ' + row.customerReference}</p>
+            {row.pending !== undefined && <p className="delivery-queue-status">{row.pending === 0 ? 'Entregado' :
+              units.format(row.pending) + (row.pending === 1 ? ' unidad pendiente' : ' unidades pendientes')}</p>}
           </div>
-          <button className="secondary" aria-label={'Abrir pedido ' + row.number} onClick={() => select(row.id)}>Abrir</button>
+          <button className="secondary" aria-label={(deliveryOnly ? 'Ver pedido ' : 'Abrir pedido ') + row.number} onClick={() => select(row.id)}>
+            {deliveryOnly ? 'Ver pedido' : 'Abrir'}
+          </button>
         </li>)}</ul>}
       {(rows.hasNext || query.page > 1) && <nav className="customer-actions" aria-label="Páginas de pedidos">
         <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>

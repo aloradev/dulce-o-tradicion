@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import { readCsrfToken } from './session'
 
 const reasons: Record<string, string> = {
@@ -12,7 +12,11 @@ type Draft = { id: string; reason: string; details: string }
 type Incident = Draft & { recordedAt: string }
 type Page = { items: Incident[]; hasNext: boolean }
 
-export function DeliveryIncidents({ orderId, onExpired }: { orderId: string; onExpired: () => Promise<void> }) {
+export function DeliveryIncidents({ orderId, onExpired, ref }: {
+  orderId: string
+  onExpired: () => Promise<void>
+  ref?: Ref<{ start: () => void }>
+}) {
   const endpoint = '/api/delivery-orders/' + orderId + '/incidents'
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -25,6 +29,18 @@ export function DeliveryIncidents({ orderId, onExpired }: { orderId: string; onE
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const reasonInput = useRef<HTMLSelectElement>(null)
+
+  function start() {
+    if (draft) {
+      if (reasonInput.current?.disabled) heading.current?.focus()
+      else reasonInput.current?.focus()
+      return
+    }
+    setNotice('')
+    setDraft({ id: crypto.randomUUID(), reason: '', details: '' })
+  }
+  useImperativeHandle(ref, () => ({ start }))
 
   useEffect(() => {
     const request = new AbortController()
@@ -92,7 +108,7 @@ export function DeliveryIncidents({ orderId, onExpired }: { orderId: string; onE
     {notice && <p role="status">{notice}</p>}
     {draft ? <form className="customer-form catalog-filters" onSubmit={save}>
       <label>Motivo
-        <select autoFocus required value={draft.reason} disabled={saving || retry}
+        <select className="role-select" ref={reasonInput} autoFocus required value={draft.reason} disabled={saving || retry}
           onChange={event => setDraft({ ...draft, reason: event.target.value })}>
           <option value="">Selecciona un motivo</option>
           {Object.entries(reasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -110,10 +126,7 @@ export function DeliveryIncidents({ orderId, onExpired }: { orderId: string; onE
           if (retry) reload()
         }}>{retry ? 'Consultar historial' : 'Cancelar'}</button>
       </div>
-    </form> : <button type="button" className="secondary" onClick={() => {
-      setNotice('')
-      setDraft({ id: crypto.randomUUID(), reason: '', details: '' })
-    }}>Registrar incidencia</button>}
+    </form> : <button type="button" className="secondary" onClick={start}>Registrar incidencia</button>}
     {loading ? <p role="status">Consultando historial de incidencias.</p> : loadError ? <>
       <p role="alert">No se pudo consultar el historial.</p>
       <button type="button" className="secondary" onClick={reload}>Reintentar consulta</button>

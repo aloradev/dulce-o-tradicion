@@ -71,6 +71,22 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .customer-list .receipt-history-line { display: block; border: 0; padding: .2rem 0 0; }
 .order-deliveries .customer-list { overflow-wrap: anywhere; }
 .order-deliveries input[type="number"] { max-width: 10rem; }
+.delivery-form-lines { grid-column: 1 / -1; margin-block: 0; }
+.order-overview { margin-block: 1.25rem; padding: clamp(.85rem, 2vw, 1.2rem); border: 1px solid var(--line); border-radius: .75rem; background: #f2f5ed; }
+.order-overview-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .65rem; margin-block: .85rem; }
+.order-overview-metrics > div { padding: .55rem .65rem; background: var(--paper); border-radius: .45rem; }
+.order-overview-metrics dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.order-progress { display: block; width: 100%; height: .6rem; margin: .65rem 0 .9rem; accent-color: var(--green); }
+.order-queue-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .7rem; width: 100%; }
+.order-queue-filters input, .order-queue-filters select { margin-top: .25rem; }
+.delivery-queue .delivery-queue-status { font-weight: 650; color: var(--green); }
+@media (max-width: 520px) {
+  .order-queue-filters { grid-template-columns: minmax(0, 1fr); }
+  .order-quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .customer-list.delivery-queue > li { flex-wrap: wrap; }
+  .delivery-queue > li > div { flex-basis: 100%; }
+  .delivery-queue button { width: 100%; }
+}
 .quote-line label { max-width: 12rem; }
 .quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }
 .quote-notes textarea { width: 100%; border: 1px solid #748176; border-radius: .45rem; padding: .6rem .75rem; }

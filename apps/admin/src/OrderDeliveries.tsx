@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import { readCsrfToken } from './session'
 
 type Line = {
@@ -10,15 +10,18 @@ type Delivery = {
   lines: { salesOrderLineId: string; sku: string; productName: string; quantity: number }[]
 }
 type DeliveryPage = { lines: Line[]; items: Delivery[]; hasNext: boolean }
+export type DeliveryProgress = { ordered: number; delivered: number; pending: number; deliverable: number }
 type Draft = { id: string; recipient: string; notes: string; lines: { salesOrderLineId: string; quantity: number }[] }
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Cancun' })
 const units = new Intl.NumberFormat('es-MX')
 
-export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpired }: {
+export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpired, onProgress, ref }: {
   orderId: string
   stockRevision: number
   onStockChange: () => void
   onExpired: () => Promise<void>
+  onProgress: (progress: DeliveryProgress | undefined) => void
+  ref?: Ref<{ start: () => void }>
 }) {
   const endpoint = '/api/delivery-orders/' + orderId + '/deliveries'
   const [page, setPage] = useState(1)
@@ -32,6 +35,7 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const recipientInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const request = new AbortController()
@@ -41,11 +45,20 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
       if (response.status === 401 && !request.signal.aborted) return await onExpired()
       if (!response.ok) throw new Error()
       const result: DeliveryPage = await response.json()
-      if (!request.signal.aborted) setData(result)
-    }).catch(() => { if (!request.signal.aborted) setLoadError(true) })
+      if (request.signal.aborted) return
+      setData(result)
+      onProgress(result.lines.reduce((total, line) => ({
+        ordered: total.ordered + line.ordered,
+        delivered: total.delivered + line.delivered,
+        pending: total.pending + line.pending,
+        deliverable: total.deliverable + line.deliverable,
+      }), { ordered: 0, delivered: 0, pending: 0, deliverable: 0 }))
+    }).catch(() => {
+      if (!request.signal.aborted) { setLoadError(true); onProgress(undefined) }
+    })
       .finally(() => { if (!request.signal.aborted) setLoading(false) })
     return () => request.abort()
-  }, [endpoint, page, revision, stockRevision, onExpired])
+  }, [endpoint, page, revision, stockRevision, onExpired, onProgress])
 
   function close() {
     setRequestId(undefined)
@@ -104,6 +117,17 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
   const canDeliver = lines.some(line => line.deliverable > 0)
   const hasReservation = lines.some(line => line.reserved > 0)
 
+  function start() {
+    if (requestId) {
+      if (recipientInput.current?.disabled) heading.current?.focus()
+      else recipientInput.current?.focus()
+    } else if (canDeliver && !loading && !loadError) {
+      setNotice('')
+      setRequestId(crypto.randomUUID())
+    }
+  }
+  useImperativeHandle(ref, () => ({ start }))
+
   return <section className="catalog-filters order-deliveries" aria-labelledby="order-deliveries-title">
     <h2 className="catalog-form-title" id="order-deliveries-title" ref={heading} tabIndex={-1}>Entregas</h2>
     {notice && <p role="status">{notice}</p>}
@@ -113,14 +137,14 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
     </> : data && <>
       {requestId ? <form className="customer-form catalog-filters" onSubmit={save}>
         <h3>Registrar entrega</h3>
-        <label>Quién recibió<input name="recipient" autoFocus maxLength={160} required disabled={saving || !!retry}/></label>
+        <label>Quién recibió<input ref={recipientInput} name="recipient" autoFocus maxLength={160} required disabled={saving || !!retry}/></label>
         <label className="quote-notes">Observaciones (opcional)
           <textarea name="notes" maxLength={500} rows={3} disabled={saving || !!retry}/>
         </label>
-        <ul className="customer-list">{lines.filter(line => line.deliverable > 0).map(line => <li className="quote-line" key={line.id}>
+        <ul className="customer-list delivery-form-lines">{lines.filter(line => line.deliverable > 0).map(line => <li className="quote-line" key={line.id}>
           <div><strong>{line.productName}</strong><p>{line.sku} · Listas para entregar {units.format(line.deliverable)}</p></div>
           <label>Unidades entregadas
-            <input name={line.id} aria-label={'Unidades entregadas de ' + line.productName} type="number" min={0}
+            <input name={line.id} aria-label={'Unidades entregadas de ' + line.productName} type="number" inputMode="numeric" min={0}
               max={line.deliverable} step={1} defaultValue={0} disabled={saving || !!retry}/>
           </label>
         </li>)}</ul>
@@ -137,15 +161,13 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
           'Registra las unidades que recibió el cliente. Se descontarán del inventario y de la reserva.' : hasReservation ?
           'Hay unidades reservadas, pero faltan existencias físicas. Consulta a almacén antes de registrar la entrega.' :
           'No hay unidades reservadas para entregar. Solicita a administración que reserve las partidas pendientes.'}</p>
+        {canDeliver && <button className="catalog-filters" type="button" onClick={start}>Registrar entrega</button>}
         <ul className="customer-list">{lines.map(line => <li key={line.id}>
           <div><strong>{line.productName}</strong>
             <p>{line.sku} · Entregadas {units.format(line.delivered)} de {units.format(line.ordered)} · Pendientes {units.format(line.pending)} · Reservadas {units.format(line.reserved)}</p>
             {line.deliverable < line.reserved && <p>Listas para entregar {units.format(line.deliverable)}</p>}
           </div>
         </li>)}</ul>
-        {canDeliver && <button className="catalog-tabs" type="button" onClick={() => {
-          setNotice(''); setRequestId(crypto.randomUUID())
-        }}>Registrar entrega</button>}
         <h3 className="catalog-form-title catalog-filters">Historial</h3>
         {data.items.length === 0 ? <p>Aún no hay entregas registradas.</p> :
           <ul className="customer-list">{data.items.map(delivery => <li key={delivery.id}>
