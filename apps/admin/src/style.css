@@ -107,9 +107,12 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .receivables-summary dd { font-weight: 650; margin-top: .25rem; }
 .customer-list.receivables-list li { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto; gap: .75rem; }
 .receivables-summary dd, .receivable-balance { font-variant-numeric: tabular-nums; }
+.receivable-actions { align-items: stretch; justify-content: flex-end; }
+.payment-field-error { display: block; }
 @media (max-width: 660px) {
   .receivables-filters, .customer-list.receivables-list li { grid-template-columns: minmax(0, 1fr); }
   .receivables-list button { justify-self: start; }
+  .receivable-actions { justify-content: flex-start; }
 }
 @media (max-width: 760px) {
   .workspace, .sign-in { grid-template-columns: minmax(0, 1fr); }

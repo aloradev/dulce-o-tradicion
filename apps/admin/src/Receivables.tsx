@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { InvoicePayments } from './InvoicePayments'
 import { formatMxn as money } from './money'
 
 type Status = 'pending' | 'settled' | 'all'
@@ -24,6 +25,8 @@ export function Receivables({ onExpired, onOrder }: {
   const [data, setData] = useState<Page>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [selected, setSelected] = useState<Receivable>()
+  const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     const request = new AbortController()
@@ -35,7 +38,12 @@ export function Receivables({ onExpired, onOrder }: {
       if (response.status === 403) throw new Error('Tu cuenta no tiene acceso a cuentas por cobrar.')
       if (!response.ok) throw new Error('No se pudieron consultar las cuentas por cobrar.')
       const result: Page = await response.json()
-      if (!request.signal.aborted) setData(result)
+      if (request.signal.aborted) return
+      if (query.page > 1 && result.items.length === 0) {
+        setQuery({ ...query, page: query.page - 1 })
+        return
+      }
+      setData(result)
     }).catch((cause: unknown) => {
       if (!request.signal.aborted) setError(cause instanceof TypeError ? 'Revisa tu conexión e intenta de nuevo.' :
         cause instanceof Error ? cause.message : 'No se pudieron consultar las cuentas por cobrar.')
@@ -49,8 +57,29 @@ export function Receivables({ onExpired, onOrder }: {
     setQuery({ search: String(form.get('search')).trim(), status: form.get('status') as Status, page: 1 })
   }
 
+  function closePayments() {
+    const returnTo = selected?.fiscalId
+    setSelected(undefined)
+    requestAnimationFrame(() => {
+      const button = returnTo && document.getElementById('receivable-payments-' + returnTo)
+      if (button) button.focus()
+      else heading.current?.focus()
+    })
+  }
+
   return <section className="customer-panel" aria-labelledby="receivables-title">
-    <h1 id="receivables-title" tabIndex={-1}>Cuentas por cobrar</h1>
+    <h1 id="receivables-title" ref={heading} tabIndex={-1}>Cuentas por cobrar</h1>
+    {selected && <section aria-labelledby="receivable-invoice-title">
+      <h2 className="catalog-form-title" id="receivable-invoice-title">
+        Factura {[selected.series, selected.folio].filter(Boolean).join(' ') || selected.fiscalId}
+      </h2>
+      <p><strong>{selected.customerName}</strong> · Pedido {selected.orderNumber}</p>
+      <InvoicePayments key={selected.fiscalId}
+        endpoint={'/api/orders/' + selected.salesOrderId + '/invoices/' + selected.fiscalId + '/payments'}
+        onRecorded={() => setQuery(previous => ({ ...previous }))}
+        onClose={closePayments} onExpired={onExpired} closeLabel="Volver a cuentas por cobrar"/>
+    </section>}
+    <div hidden={!!selected}>
     <form className="receivables-filters" onSubmit={search}>
       <label>Cliente, pedido, folio o UUID
         <input type="search" name="search" maxLength={160}/>
@@ -89,8 +118,12 @@ export function Receivables({ onExpired, onOrder }: {
               <strong>Saldo {money(invoice.balance)}</strong>
               <p>Cobrado {money(invoice.paid)} de {money(invoice.total)}</p>
             </div>
-            <button type="button" className="secondary" onClick={() => onOrder(invoice.salesOrderId)}
-              aria-label={'Abrir pedido ' + invoice.orderNumber + ' de ' + invoice.customerName}>Ver pedido</button>
+            <div className="customer-actions receivable-actions">
+              <button type="button" id={'receivable-payments-' + invoice.fiscalId} onClick={() => setSelected(invoice)}
+                aria-label={'Ver cobros de ' + invoice.customerName + ', factura ' + (invoice.folio ?? invoice.fiscalId)}>Ver cobros</button>
+              <button type="button" className="secondary" onClick={() => onOrder(invoice.salesOrderId)}
+                aria-label={'Ver pedido ' + invoice.orderNumber + ' de ' + invoice.customerName}>Ver pedido</button>
+            </div>
           </li>)}
         </ul>}
       {(query.page > 1 || data.hasNext) && <nav className="customer-actions" aria-label="Páginas de cuentas por cobrar">
@@ -99,5 +132,6 @@ export function Receivables({ onExpired, onOrder }: {
         <button className="secondary" disabled={!data.hasNext} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Siguiente</button>
       </nav>}
     </>}
+    </div>
   </section>
 }

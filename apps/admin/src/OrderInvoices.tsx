@@ -92,9 +92,9 @@ export function OrderInvoices({ orderId, onExpired, onFinancialChange }: {
     </>}
     {selected ? <>
       <p>Factura {[selected.series, selected.folio].filter(Boolean).join(' ') || selected.fiscalId}</p>
-      {loadError && <p role="alert">No se pudo actualizar el saldo de la factura.</p>}
+      {loadError && <p role="alert">No se pudo actualizar la lista de facturas.</p>}
       <InvoicePayments key={selected.fiscalId} endpoint={endpoint + '/' + selected.fiscalId + '/payments'}
-      balance={selected.balance} onRecorded={() => {
+      onRecorded={() => {
         setQuery({ ...query })
         onFinancialChange()
       }} onExpired={onExpired}

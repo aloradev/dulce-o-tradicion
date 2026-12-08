@@ -21,15 +21,23 @@ internal static class InvoicePaymentEndpoints
         const int pageSize = 20;
         var current = page ?? 1;
         if (current is < 1 or > int.MaxValue / pageSize) return Results.BadRequest();
-        if (!await Invoice(orderId, fiscalId, db).AnyAsync(ct)) return Results.NotFound();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var invoice = await Invoice(orderId, fiscalId, db).Select(x => new
+        {
+            x.Total,
+            Paid = db.InvoicePayments.Where(payment => payment.FiscalId == x.FiscalId).Sum(payment => payment.Amount)
+        }).SingleOrDefaultAsync(ct);
+        if (invoice is null) return Results.NotFound();
         var rows = await db.InvoicePayments.Where(x => x.FiscalId == fiscalId)
             .OrderByDescending(x => x.ReceivedOn).ThenByDescending(x => x.Id)
             .Skip((current - 1) * pageSize).Take(pageSize + 1)
             .Select(x => new { x.Id, x.Amount, x.ReceivedOn, x.Reference }).ToListAsync(ct);
+        await transaction.CommitAsync(ct);
         response.Headers.CacheControl = "no-store";
         return Results.Ok(new
         {
             items = rows.Take(pageSize).Select(x => new { x.Id, Amount = InvoiceEndpoints.FormatAmount(x.Amount), x.ReceivedOn, x.Reference }),
+            balance = InvoiceEndpoints.FormatAmount(invoice.Total - invoice.Paid),
             hasNext = rows.Count > pageSize
         });
     }

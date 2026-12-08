@@ -365,6 +365,7 @@ test "$(status "$base/api/orders/$order_id/invoices/$invoice_id/xml")" = 404
 test "$("${http[@]}" --fail "$invoice_url/$invoice_id/xml")" = "$invoice_xml"
 
 payment_url="$invoice_url/$invoice_id/payments"
+"${http[@]}" --fail "$payment_url" | jq -e '.balance == "522.00" and .items == []'
 payment=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" --arg date "$(TZ=America/Cancun date +%F)" '{id:$id,amount:"100.25",receivedOn:$date,reference:"Transferencia 001"}')
 test "$(status --json "$payment" "$payment_url")" = 400
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$payment" "$base/api/orders/$order_id/invoices/$invoice_id/payments")" = 404
@@ -396,7 +397,7 @@ test "$(status "$base/api/dashboard?days=0")" = 400
     .current.ordersPending == 1 and .current.receivables == "421.75" and
     (.pendingOrders | length == 1 and .[0].id == $order)'
 "${http[@]}" --fail "$payment_url" |
-  jq -e '(.items | length) == 1 and (.items[0] | .amount == "100.25" and .reference == "Transferencia 001")'
+  jq -e '.balance == "421.75" and (.items | length) == 1 and (.items[0] | .amount == "100.25" and .reference == "Transferencia 001")'
 overpayment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .amount = "421.76"' <<< "$payment")
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$overpayment" "$payment_url")" = 409
 last_payment=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .amount = "421.75"' <<< "$payment")
@@ -408,6 +409,7 @@ payment_status() {
 racing_payments=$(payment_status "$last_payment" & payment_status "$racing_payment" & wait)
 test "$(sort <<< "$racing_payments")" = $'201\n409'
 "${http[@]}" --fail "$invoice_url" | jq -e '.items[0] | .paid == "522.00" and .balance == "0.00"'
+"${http[@]}" --fail "$payment_url" | jq -e '.balance == "0.00" and (.items | length) == 2'
 "${http[@]}" --fail "$base/api/receivables" |
   jq -e '.summary.count == 0 and .items == []'
 "${http[@]}" --fail "$base/api/receivables?status=settled&search=100" |
