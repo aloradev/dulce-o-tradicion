@@ -77,3 +77,7 @@ The Backend checks workflow runs the solution build and tests on pushes and pull
 ## Backup and recovery
 
 Use the [backup and recovery guide](docs/BACKUP-RESTORE.md) to create a PostgreSQL archive and verify it in a separate local database before the pilot. CI runs the same scripts against synthetic data.
+
+## Pilot acceptance
+
+Use the [pilot walkthrough](docs/PILOT-UAT.md) to create an isolated local database and record acceptance results by staff role.
