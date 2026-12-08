@@ -73,3 +73,7 @@ The panel should call `GET /api/auth/csrf`, keep the returned token in memory, a
 ## Backend verification
 
 The Backend checks workflow runs the solution build and tests on pushes and pull requests. It checks for model drift, migrates an empty PostgreSQL 17 service, verifies that the application schema exists, and calls the API readiness endpoint. The database is private to the CI runner and discarded after the job. Neon credentials are not required.
+
+## Backup and recovery
+
+Use the [backup and recovery guide](docs/BACKUP-RESTORE.md) to create a PostgreSQL archive and verify it in a separate local database before the pilot. CI runs the same scripts against synthetic data.

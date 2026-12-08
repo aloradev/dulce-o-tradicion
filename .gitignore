@@ -9,4 +9,7 @@ apps/api/wwwroot/admin/
 .vs/
 uploads/
 exports/
+*.dump
+*.dump.partial
+*.dump.sha256
 TestResults/
