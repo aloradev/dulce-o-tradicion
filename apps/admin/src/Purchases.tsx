@@ -184,7 +184,7 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
     requestAnimationFrame(() => heading.current?.focus())
   }
 
-  return <section className="customer-panel" aria-labelledby="purchases-title">
+  return <section className="customer-panel purchases" aria-labelledby="purchases-title">
     <h1 id="purchases-title" ref={heading} tabIndex={-1}>{creating ? 'Nueva compra' :
       selected && purchase ? 'Compra ' + purchase.number : 'Compras a proveedores'}</h1>
     {notice && <p role="status">{notice}</p>}
@@ -192,23 +192,26 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
       navigate(id)
       setNotice('Compra registrada.')
     }}/> : <>
-      {selected ? <button className="secondary" onClick={() => navigate(null)}>Volver a compras</button> :
-        <button onClick={() => navigate(null, true)}>Nueva compra</button>}
+      {selected ? <button className="secondary purchase-action" onClick={() => navigate(null)}>Volver a compras</button> :
+        <button className="purchase-action" onClick={() => navigate(null, true)}>Nueva compra</button>}
       {loading ? <p role="status">Cargando {selected ? 'compra' : 'compras'}…</p> : error ? <>
         <p role="alert">{error}</p>
         <button onClick={() => setRevision(revision + 1)}>Reintentar</button>
       </> : selected && purchase ? <>
-        <dl className="account-details">
+        <dl className="account-details purchase-summary">
           <div><dt>Proveedor</dt><dd>{purchase.supplierName}</dd></div>
           <div><dt>Pedido de cliente</dt><dd>{purchase.orderNumber}</dd></div>
           {purchase.supplierReference && <div><dt>Referencia</dt><dd>{purchase.supplierReference}</dd></div>}
+          <div><dt>Subtotal</dt><dd>{money.format(purchase.subtotal)}</dd></div>
         </dl>
         <h2 className="catalog-form-title">Partidas</h2>
-        <ul className="customer-list">{purchase.lines.map(line => <li className="quote-line" key={line.id}>
+        <ul className="customer-list purchase-lines">{purchase.lines.map(line => <li key={line.id}>
           <div><strong>{line.productName}</strong><p>{line.sku} · {money.format(line.unitCost)} por unidad</p></div>
-          <span>Recibidas {line.received} de {line.quantity} · Pendientes {line.quantity - line.received}</span>
+          <dl className="purchase-quantities">
+            <div><dt>Recibidas</dt><dd>{line.received} de {line.quantity}</dd></div>
+            <div><dt>Pendientes</dt><dd>{line.quantity - line.received}</dd></div>
+          </dl>
         </li>)}</ul>
-        <p className="quote-total">Subtotal {money.format(purchase.subtotal)}</p>
         <PurchaseReceipts purchaseId={purchase.id} lines={purchase.lines} onExpired={onExpired} onRefresh={message => {
           setNotice(message ?? '')
           setLoading(true)
@@ -217,9 +220,10 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
         }}/>
       </> : rows && <>
         {!rows.items.length ? <p role="status">Aún no hay compras registradas.</p> :
-          <ul className="customer-list">{rows.items.map(row => <li key={row.id}>
-            <div><strong>{row.number} · {row.supplierName}</strong><p>Pedido {row.orderNumber} · {money.format(row.subtotal)}</p></div>
-            <button className="secondary" aria-label={'Abrir compra ' + row.number} onClick={() => navigate(row.id)}>Abrir</button>
+          <ul className="customer-list purchase-list">{rows.items.map(row => <li key={row.id}>
+            <div><strong>Compra {row.number} · {row.supplierName}</strong><p>Pedido de cliente {row.orderNumber}</p></div>
+            <div className="purchase-subtotal"><span>Subtotal</span><strong>{money.format(row.subtotal)}</strong></div>
+            <button className="secondary purchase-action" aria-label={'Ver compra ' + row.number} onClick={() => navigate(row.id)}>Ver compra</button>
           </li>)}</ul>}
         {(rows.hasNext || page > 1) && <nav className="customer-actions" aria-label="Páginas de compras">
           <button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Anterior</button>

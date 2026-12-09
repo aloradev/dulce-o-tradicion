@@ -116,6 +116,16 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .stock-balance dd { font-weight: 700; font-variant-numeric: tabular-nums; }
 .stock-balance .stock-available { color: #235546; background: #e8f3ed; }
 .stock-balance .stock-shortfall { color: #793323; background: #faece7; }
+.purchase-summary { padding: .8rem; border: 1px solid var(--line); border-radius: .55rem; background: #fbf6ee; }
+.purchase-list .purchase-subtotal { display: grid; flex: none; }
+.purchase-subtotal span { color: var(--ink-muted); font-size: .8rem; }
+.purchase-subtotal strong, .purchase-quantities dd { font-variant-numeric: tabular-nums; }
+.purchase-lines label { width: min(100%, 14rem); }
+.purchase-lines label input { margin-top: .3rem; }
+.purchase-quantities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; min-width: min(100%, 13rem); }
+.purchase-quantities > div { padding: .4rem .6rem; border-radius: .4rem; background: #f6f0ec; }
+.purchase-quantities dt { font-size: .8rem; }
+.purchase-quantities dd { font-weight: 650; }
 @media (max-width: 520px) {
   .order-queue-filters { grid-template-columns: minmax(0, 1fr); }
   .order-quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -126,6 +136,9 @@ button:not(:disabled):hover { filter: brightness(.94); }
   .stock-search button { justify-self: stretch; }
   .stock-list button { grid-column: auto; grid-row: auto; }
   .stock-balance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .purchase-list li, .purchase-lines li, .purchase-receipt-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .purchase-action, .purchase-lines label { width: 100%; }
+  .purchase-summary { gap: .75rem 1.25rem; }
 }
 .quote-line label { max-width: 12rem; }
 .quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }

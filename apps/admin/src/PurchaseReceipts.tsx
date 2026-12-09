@@ -79,14 +79,14 @@ export function PurchaseReceipts({ purchaseId, lines, onExpired, onRefresh }: {
       <label className="quote-notes">Referencia de remisión (opcional)
         <input maxLength={160} name="reference" autoFocus disabled={saving}/>
       </label>
-      <ul className="customer-list">{pendingLines.map(line => <li key={line.id} className="quote-line">
+      <ul className="customer-list purchase-lines">{pendingLines.map(line => <li key={line.id}>
         <div><strong>{line.productName}</strong><p>{line.sku} · {line.quantity - line.received} pendientes</p></div>
         <label>Recibidas de {line.sku}
           <input name={line.id} type="number" min={1} max={line.quantity - line.received} disabled={saving}/>
         </label>
       </li>)}</ul>
       {error && <p role="alert">{error}</p>}
-      <div className="customer-actions">
+      <div className="customer-actions purchase-receipt-actions">
         <button disabled={saving}>{saving ? 'Registrando…' : 'Guardar recepción'}</button>
         <button type="button" className="secondary" disabled={saving} onClick={() => {
           setRequestId(undefined); setError(''); requestAnimationFrame(() => heading.current?.focus())
@@ -96,7 +96,7 @@ export function PurchaseReceipts({ purchaseId, lines, onExpired, onRefresh }: {
         }}>Actualizar compra</button>
       </div>
     </form> : pendingLines.length ?
-      <button onClick={() => { setError(''); setRequestId(crypto.randomUUID()) }}>Registrar recepción</button> :
+      <button className="purchase-action" onClick={() => { setError(''); setRequestId(crypto.randomUUID()) }}>Registrar recepción</button> :
       <p role="status">Compra recibida por completo.</p>}
     {loading ? <p role="status">Consultando recepciones…</p> : loadError ? <>
       <p role="alert">No se pudo consultar el historial de recepciones.</p>
