@@ -3,6 +3,7 @@ import { Picker } from './ClientPrices'
 import { readCsrfToken } from './session'
 import { PurchaseReceipts } from './PurchaseReceipts'
 import { useConfirmDiscard, useDraftGuard } from './draftGuard'
+import { ResponsiveTable } from './ResponsiveTable'
 
 type OrderOption = { id: string; number: number; customerName: string; active: boolean }
 type SupplierOption = { id: string; legalName: string; tradeName: string | null; active: boolean }
@@ -226,11 +227,14 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
         }}/>
       </> : rows && <>
         {!rows.items.length ? <p role="status">Aún no hay compras registradas.</p> :
-          <ul className="customer-list purchase-list">{rows.items.map(row => <li key={row.id}>
-            <div><strong>Compra {row.number} · {row.supplierName}</strong><p>Pedido de cliente {row.orderNumber}</p></div>
-            <div className="purchase-subtotal"><span>Subtotal</span><strong>{money.format(row.subtotal)}</strong></div>
-            <button className="secondary purchase-action" aria-label={'Ver compra ' + row.number} onClick={() => navigate(row.id)}>Ver compra</button>
-          </li>)}</ul>}
+          <ResponsiveTable label="Compras a proveedores" rows={rows.items} rowKey={row => row.id}
+            columns={[
+              { label: 'Compra y proveedor', render: row => <>Compra {row.number} <span className="record-detail">{row.supplierName}</span></> },
+              { label: 'Pedido de cliente', render: row => row.orderNumber },
+              { label: 'Subtotal', kind: 'number', render: row => money.format(row.subtotal) },
+              { label: 'Acciones', kind: 'actions', render: row =>
+                <button className="secondary" aria-label={'Ver compra ' + row.number} onClick={() => navigate(row.id)}>Ver compra</button> },
+            ]}/>}
         {(rows.hasNext || page > 1) && <nav className="customer-actions" aria-label="Páginas de compras">
           <button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Anterior</button>
           <span aria-live="polite">Página {page}</span>

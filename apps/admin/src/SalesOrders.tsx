@@ -7,6 +7,7 @@ import { OrderInvoices } from './OrderInvoices'
 import { OrderFinancialSummary } from './OrderFinancialSummary'
 import { formatMxn } from './money'
 import { useConfirmDiscard } from './draftGuard'
+import { ResponsiveTable } from './ResponsiveTable'
 
 type OrderRow = {
   id: string
@@ -190,15 +191,18 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
     </> : rows && <>
       {rows.items.length === 0 ? <p role="status">{deliveryOnly ? 'No hay pedidos con estos filtros.' : query.search ? 'No se encontraron pedidos.' :
         'Aún no hay pedidos.'}</p> :
-        <ul className={deliveryOnly ? 'customer-list delivery-queue' : 'customer-list picker-results'}>{rows.items.map(row => <li key={row.id}>
-          <div><strong>Pedido {row.number} · {row.customerName}</strong>
-            <p>{date.format(new Date(row.createdAt))}{row.customerReference && ' · ' + row.customerReference}</p>
-            {row.pending !== undefined && <p className="delivery-queue-status">{row.pending === 0 ? 'Entregado' :
-              units.format(row.pending) + (row.pending === 1 ? ' unidad pendiente' : ' unidades pendientes')}</p>}
-          </div>
-          {row.subtotal !== undefined && <div className="quote-amount"><span>Subtotal</span><strong>{money.format(row.subtotal)}</strong></div>}
-          <button className="secondary" aria-label={'Ver pedido ' + row.number} onClick={() => select(row.id)}>Ver pedido</button>
-        </li>)}</ul>}
+        <ResponsiveTable label={deliveryOnly ? 'Pedidos para entrega' : 'Pedidos de clientes'} rows={rows.items} rowKey={row => row.id}
+          columns={[
+            { label: 'Pedido y cliente', render: row => <>Pedido {row.number} <span className="record-detail">{row.customerName}</span></> },
+            { label: 'Fecha y referencia', render: row => <><time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time>
+              {row.customerReference && <span className="record-detail">{row.customerReference}</span>}</> },
+            deliveryOnly ?
+              { label: 'Entrega', render: row => row.pending === undefined ? '—' : row.pending === 0 ? 'Entregado' :
+                units.format(row.pending) + (row.pending === 1 ? ' unidad pendiente' : ' unidades pendientes') } :
+              { label: 'Subtotal', kind: 'number', render: row => row.subtotal === undefined ? '—' : money.format(row.subtotal) },
+            { label: 'Acciones', kind: 'actions', render: row =>
+              <button className="secondary" aria-label={'Ver pedido ' + row.number} onClick={() => select(row.id)}>Ver pedido</button> },
+          ]}/>}
       {(rows.hasNext || query.page > 1) && <nav className="customer-actions" aria-label="Páginas de pedidos">
         <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>
         <span aria-live="polite">Página {query.page}</span>

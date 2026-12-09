@@ -97,6 +97,30 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .customer-list li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .85rem .15rem; border-bottom: 1px solid var(--line); }
 .customer-list li > div, .customer-list li > strong { min-width: 0; }
 .customer-list p { color: var(--ink-muted); font-size: .87rem; margin-top: .15rem; }
+.record-table-container { container-type: inline-size; margin-block: 1rem; }
+.record-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
+.record-table th, .record-table td { padding: .75rem .65rem; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
+.record-table thead th { background: #f6f0ec; color: var(--deep); font-size: .8rem; font-weight: 700; }
+.record-table thead th:first-child { border-start-start-radius: .55rem; }
+.record-table thead th:last-child { border-start-end-radius: .55rem; }
+.record-table tbody th { font-weight: 700; }
+.record-detail { display: block; margin-top: .15rem; color: var(--ink-muted); font-size: .8rem; font-weight: 400; }
+.record-table .record-number { text-align: end; font-variant-numeric: tabular-nums; }
+.record-table .record-actions { text-align: end; }
+.record-actions > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.record-shortfall { color: #793323; }
+.record-mobile-label { display: none; }
+@container (max-width: 43rem) {
+  .record-table, .record-table tbody { display: block; }
+  .record-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .record-table tbody tr { display: grid; margin-bottom: .7rem; padding: .7rem; border: 1px solid var(--line); border-radius: .65rem; }
+  .record-table tbody th, .record-table td { padding: .45rem 0; border: 0; }
+  .record-table tbody th { padding-top: 0; }
+  .record-table td:not(.record-actions) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .55rem; border-top: 1px solid var(--line); }
+  .record-table td.record-number, .record-table td.record-actions { text-align: start; }
+  .record-mobile-label { display: block; color: var(--ink-muted); font-weight: 650; }
+  .record-actions > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+}
 .directory-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; flex: 1 1 17rem; max-width: 30rem; }
 .directory-search label { grid-column: 1 / -1; margin-bottom: 0; }
 .directory-search input { width: 100%; }
@@ -133,18 +157,9 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .order-progress { display: block; width: 100%; height: .6rem; margin: .65rem 0 .9rem; accent-color: var(--primary); }
 .order-queue-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .7rem; width: 100%; }
 .order-queue-filters input, .order-queue-filters select { margin-top: .25rem; }
-.delivery-queue .delivery-queue-status { font-weight: 650; color: var(--ink-muted); }
 .stock-search { display: grid; grid-template-columns: minmax(0, 26rem) auto; align-items: end; gap: .65rem; }
 .stock-search button { justify-self: start; }
 .stock-search input { margin-top: .3rem; }
-.customer-list.stock-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .65rem;
-  padding: .9rem 0;
-}
-.stock-list .stock-balance { grid-column: 1 / -1; }
-.stock-list button { grid-column: 2; grid-row: 1; }
 .stock-balance {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
@@ -157,9 +172,7 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .stock-balance .stock-available { color: #235546; background: #e8f3ed; }
 .stock-balance .stock-shortfall { color: #793323; background: #faece7; }
 .purchase-summary { padding: .8rem; border: 1px solid var(--line); border-radius: .55rem; background: #fbf6ee; }
-.purchase-list .purchase-subtotal { display: grid; flex: none; }
-.purchase-subtotal span { color: var(--ink-muted); font-size: .8rem; }
-.purchase-subtotal strong, .purchase-quantities dd { font-variant-numeric: tabular-nums; }
+.purchase-quantities dd { font-variant-numeric: tabular-nums; }
 .purchase-lines label { width: min(100%, 14rem); }
 .purchase-lines label input { margin-top: .3rem; }
 .purchase-quantities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; min-width: min(100%, 13rem); }
@@ -177,14 +190,10 @@ button:not(:disabled):hover { filter: brightness(.94); }
 @media (max-width: 520px) {
   .order-queue-filters { grid-template-columns: minmax(0, 1fr); }
   .order-quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .customer-list.delivery-queue > li { flex-wrap: wrap; }
-  .delivery-queue > li > div { flex-basis: 100%; }
-  .delivery-queue button { width: 100%; }
-  .stock-search, .customer-list.stock-list li { grid-template-columns: minmax(0, 1fr); }
+  .stock-search { grid-template-columns: minmax(0, 1fr); }
   .stock-search button { justify-self: stretch; }
-  .stock-list button { grid-column: auto; grid-row: auto; }
   .stock-balance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .purchase-list li, .purchase-lines li, .purchase-receipt-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .purchase-lines li, .purchase-receipt-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .purchase-action, .purchase-lines label { width: 100%; }
   .purchase-summary { gap: .75rem 1.25rem; }
   .quote-list li, .quote-items li, .quote-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -243,14 +252,10 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .receivables-summary > div { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .55rem; }
 .receivables-summary > div:first-child { background: var(--tint); }
 .receivables-summary dd { font-weight: 650; margin-top: .25rem; }
-.customer-list.receivables-list li { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto; gap: .75rem; }
-.receivables-summary dd, .receivable-balance { font-variant-numeric: tabular-nums; }
-.receivable-actions { align-items: stretch; justify-content: flex-end; }
+.receivables-summary dd { font-variant-numeric: tabular-nums; }
 .payment-field-error { display: block; }
 @media (max-width: 660px) {
-  .receivables-filters, .customer-list.receivables-list li { grid-template-columns: minmax(0, 1fr); }
-  .receivables-list button { justify-self: start; }
-  .receivable-actions { justify-content: flex-start; }
+  .receivables-filters { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .workspace, .sign-in { grid-template-columns: minmax(0, 1fr); }

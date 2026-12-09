@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { InvoicePayments } from './InvoicePayments'
 import { formatMxn as money } from './money'
+import { ResponsiveTable } from './ResponsiveTable'
 
 type Status = 'pending' | 'settled' | 'all'
 type Amounts = { total: string; paid: string; balance: string }
@@ -104,28 +105,25 @@ export function Receivables({ onExpired, onOrder }: {
         <div><dt>Facturas encontradas</dt><dd>{units.format(data.summary.count)}</dd></div>
       </dl>
       {data.items.length === 0 ? <p role="status">No hay facturas para esta consulta.</p> :
-        <ul className="customer-list receivables-list" aria-label="Facturas por fecha de emisión">
-          {data.items.map(invoice => <li key={invoice.fiscalId}>
-            <div>
-              <strong>{invoice.customerName}</strong>
-              <p>Pedido {invoice.orderNumber}{invoice.folio && ' · Factura ' + [invoice.series, invoice.folio].filter(Boolean).join(' ')}</p>
-              <p><time dateTime={invoice.issuedOn}>{invoice.issuedOn.split('-').reverse().join('/')}</time>
-                {' · '}{invoice.daysSinceIssue < 0 ? 'Fecha de emisión futura' : invoice.daysSinceIssue === 0
-                  ? 'Emitida hoy' : invoice.daysSinceIssue === 1 ? '1 día desde emisión' : units.format(invoice.daysSinceIssue) + ' días desde emisión'}</p>
-              <p>UUID {invoice.fiscalId}</p>
-            </div>
-            <div className="receivable-balance">
-              <strong>Saldo {money(invoice.balance)}</strong>
-              <p>Cobrado {money(invoice.paid)} de {money(invoice.total)}</p>
-            </div>
-            <div className="customer-actions receivable-actions">
+        <ResponsiveTable label="Facturas por fecha de emisión" rows={data.items} rowKey={invoice => invoice.fiscalId}
+          columns={[
+            { label: 'Cliente y factura', render: invoice => <>{invoice.customerName}
+              <span className="record-detail">Pedido {invoice.orderNumber}
+                {invoice.folio && ' · Factura ' + [invoice.series, invoice.folio].filter(Boolean).join(' ')}</span>
+              <span className="record-detail">UUID {invoice.fiscalId}</span></> },
+            { label: 'Emisión', render: invoice => <><time dateTime={invoice.issuedOn}>{invoice.issuedOn.split('-').reverse().join('/')}</time>
+              <span className="record-detail">{invoice.daysSinceIssue < 0 ? 'Fecha de emisión futura' : invoice.daysSinceIssue === 0
+                ? 'Emitida hoy' : invoice.daysSinceIssue === 1 ? '1 día desde emisión' : units.format(invoice.daysSinceIssue) + ' días desde emisión'}</span></> },
+            { label: 'Saldo pendiente', kind: 'number', render: invoice => <strong>{money(invoice.balance)}</strong> },
+            { label: 'Cobrado', kind: 'number', render: invoice => <>{money(invoice.paid)}
+              <span className="record-detail">de {money(invoice.total)}</span></> },
+            { label: 'Acciones', kind: 'actions', render: invoice => <>
               <button type="button" id={'receivable-payments-' + invoice.fiscalId} onClick={() => setSelected(invoice)}
                 aria-label={'Ver cobros de ' + invoice.customerName + ', factura ' + (invoice.folio ?? invoice.fiscalId)}>Ver cobros</button>
               <button type="button" className="secondary" onClick={() => onOrder(invoice.salesOrderId)}
                 aria-label={'Ver pedido ' + invoice.orderNumber + ' de ' + invoice.customerName}>Ver pedido</button>
-            </div>
-          </li>)}
-        </ul>}
+            </> },
+          ]}/>}
       {(query.page > 1 || data.hasNext) && <nav className="customer-actions" aria-label="Páginas de cuentas por cobrar">
         <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>
         <span aria-live="polite">Página {query.page}</span>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
 import { useDraftGuard } from './draftGuard'
+import { ResponsiveTable } from './ResponsiveTable'
 
 type Stock = { id: string; sku: string; name: string; active: boolean; quantity: number; reserved: number; available: number; shortfall: number }
 type Entry = {
@@ -212,12 +213,19 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
           </li>)}</ul>}
       </> : !detail && stock && <>
         {!stock.items.length ? <p role="status">No se encontraron productos.</p> :
-          <ul className="customer-list stock-list">{stock.items.map(product => <li key={product.id}>
-            <div><strong>{product.name}</strong><p>{product.sku}{!product.active && ' · Inactivo'}</p></div>
-            <StockBalance stock={product}/>
-            <button className="secondary" aria-label={'Ver movimientos de ' + product.name}
-              onClick={() => open(product.id)}>Ver movimientos</button>
-          </li>)}</ul>}
+          <ResponsiveTable label="Existencias en unidades" rows={stock.items} rowKey={product => product.id}
+            columns={[
+              { label: 'Producto y SKU', render: product => <>{product.name}
+                <span className="record-detail">{product.sku}{!product.active && ' · Inactivo'}</span></> },
+              { label: 'Existencias', kind: 'number', render: product => units.format(product.quantity) },
+              { label: 'Reservadas', kind: 'number', render: product => units.format(product.reserved) },
+              { label: 'Disponibles', kind: 'number', render: product => <strong>{units.format(product.available)}</strong> },
+              { label: 'Faltante', kind: 'number', render: product => product.shortfall > 0 ?
+                <strong className="record-shortfall">{units.format(product.shortfall)}</strong> : '0' },
+              { label: 'Acciones', kind: 'actions', render: product =>
+                <button className="secondary" aria-label={'Ver movimientos de ' + product.name}
+                  onClick={() => open(product.id)}>Ver movimientos</button> },
+            ]}/>}
       </>}
       {!request && result && (result.hasNext || page > 1) && <nav className="customer-actions" aria-label="Páginas de inventario">
         <button className="secondary" disabled={page === 1} onClick={() => changePage(page - 1)}>Anterior</button>
