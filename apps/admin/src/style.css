@@ -88,6 +88,13 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .catalog-form-title { grid-column: 1 / -1; font-size: 1.2rem; font-weight: 650; }
 .catalog-tabs { margin-bottom: 1rem; }
 .catalog-filters { margin-block: 1rem; }
+.catalog-search { padding: .75rem; border-radius: .55rem; background: #fbf6ee; }
+@media (max-width: 520px) {
+  .catalog-section-tabs, .catalog-search-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-search-actions > button:only-child { grid-column: 1 / -1; }
+  .catalog-list li { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .catalog-action { width: 100%; }
+}
 .price-search { flex: 1 1 14rem; max-width: 26rem; }
 .customer-actions .price-search input { width: 100%; }
 .customer-list .quote-line { flex-wrap: wrap; }
