@@ -11,24 +11,8 @@ import { Dashboard } from './Dashboard'
 import { Purchases } from './Purchases'
 import { Inventory } from './Inventory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
+import { navigation, type Section } from './navigation'
 import './style.css'
-
-type Section = 'dashboard' | 'customers' | 'suppliers' | 'catalog' | 'prices' | 'quotes' | 'orders' | 'deliveries' | 'receivables' | 'purchases' | 'inventory' | 'staff' | 'account'
-const navigation: { id: Section; label: string }[] = [
-  { id: 'dashboard', label: 'Panel operativo' },
-  { id: 'customers', label: 'Clientes y hoteles' },
-  { id: 'suppliers', label: 'Proveedores' },
-  { id: 'catalog', label: 'Productos y categorías' },
-  { id: 'prices', label: 'Precios por cliente' },
-  { id: 'quotes', label: 'Cotizaciones' },
-  { id: 'orders', label: 'Pedidos de clientes' },
-  { id: 'receivables', label: 'Cuentas por cobrar' },
-  { id: 'deliveries', label: 'Entregas' },
-  { id: 'purchases', label: 'Compras a proveedores' },
-  { id: 'inventory', label: 'Inventario' },
-  { id: 'staff', label: 'Accesos del equipo' },
-  { id: 'account', label: 'Mi cuenta' },
-]
 
 function Brand() {
   return <div className="identity">
@@ -162,8 +146,12 @@ function App() {
   const administrator = session?.roles.includes('Admin')
   const purchasing = session?.roles.includes('Purchasing')
   const delivery = session?.roles.includes('Delivery')
-  const allowedNavigation = navigation.filter(item => administrator || item.id === 'account' || (delivery && item.id === 'deliveries') ||
-    (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases' || item.id === 'inventory')))
+  const allowedGroups = navigation.map(group => ({
+    ...group,
+    items: group.items.filter(item => administrator || item.id === 'account' || (delivery && item.id === 'deliveries') ||
+      (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases' || item.id === 'inventory'))),
+  })).filter(group => group.items.length > 0)
+  const allowedNavigation = allowedGroups.flatMap(group => group.items)
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
     purchasing ? 'suppliers' : delivery ? 'deliveries' : 'account'
   const sectionLabel = allowedNavigation.find(item => item.id === activeSection)?.label
@@ -212,20 +200,32 @@ function App() {
           <strong>{sectionLabel}</strong>
         </button>
         <nav id="workspace-sections" aria-label="Secciones del panel">
-          {allowedNavigation.map(item =>
-            <button key={item.id} type="button" aria-current={activeSection === item.id ? 'page' : undefined}
-              onClick={() => {
-                if (item.id !== section) {
-                  setLinkedOrder(null)
-                  setLinkedPurchase(null)
-                }
-                setSection(item.id)
-                setSectionsOpen(false)
-                requestAnimationFrame(() => {
-                  const target = main.current?.querySelector<HTMLElement>('h1[tabindex]') ?? main.current
-                  target?.focus()
-                })
-              }}>{item.label}</button>
+          {allowedGroups.map(group =>
+            <div className="navigation-group" key={group.id}>
+              <p className="navigation-label" id={'navigation-' + group.id}>{group.label}</p>
+              <ul aria-labelledby={'navigation-' + group.id}>
+                {group.items.map(item => <li key={item.id}>
+                  <button type="button" aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => {
+                    if (item.id !== section) {
+                      setLinkedOrder(null)
+                      setLinkedPurchase(null)
+                    }
+                    setSection(item.id)
+                    setSectionsOpen(false)
+                    requestAnimationFrame(() => {
+                      const target = main.current?.querySelector<HTMLElement>('h1[tabindex]') ?? main.current
+                      target?.focus()
+                    })
+                  }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                      <path d={item.icon}/>
+                    </svg>
+                    <span>{item.label}</span>
+                  </button>
+                </li>)}
+              </ul>
+            </div>
           )}
         </nav>
       </aside>
