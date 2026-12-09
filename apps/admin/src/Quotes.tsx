@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Picker } from './ClientPrices'
 import { readCsrfToken } from './session'
+import { useDraftGuard } from './draftGuard'
 
 type QuoteRow = { id: string; number: number; customerName: string; confirmedAt: string | null; subtotal: number }
 type Line = { productId: string; productName: string; sku: string; quantity: number; unitPrice: number }
@@ -26,6 +27,7 @@ export function Quotes({ onExpired, onOrder }: { onExpired: () => Promise<void>;
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
+  useDraftGuard(dirty)
 
   function focusTitle() { requestAnimationFrame(() => title.current?.focus()) }
 

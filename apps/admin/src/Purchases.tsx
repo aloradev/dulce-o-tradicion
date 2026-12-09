@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Picker } from './ClientPrices'
 import { readCsrfToken } from './session'
 import { PurchaseReceipts } from './PurchaseReceipts'
+import { useConfirmDiscard, useDraftGuard } from './draftGuard'
 
 type OrderOption = { id: string; number: number; customerName: string; active: boolean }
 type SupplierOption = { id: string; legalName: string; tradeName: string | null; active: boolean }
@@ -63,6 +64,8 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
     return entry && Number(entry.quantity) > 0 ?
       [{ salesOrderLineId: line.id, quantity: Number(entry.quantity), unitCost: Number(entry.unitCost) }] : []
   })
+  const hasDraft = !!reference || Object.values(draft).some(line => !!(line?.quantity || line?.unitCost))
+  useDraftGuard(hasDraft)
   const subtotal = lines.reduce((total, line) => total + line.quantity * line.unitCost, 0)
   const unavailableIds = pending ? Object.keys(draft).filter(lineId => Number(draft[lineId]?.quantity) > 0 &&
     !pending.some(line => line.id === lineId)) : []
@@ -139,7 +142,7 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
         </div>
       </form> : <p role="status">Este pedido ya tiene todas sus partidas asignadas a compras.</p>)}
     <button className="secondary" disabled={saving} onClick={() => {
-      if ((!lines.length && !reference) || window.confirm('¿Descartar la compra sin guardar?')) onCancel()
+      if (!hasDraft || window.confirm('¿Descartar la compra sin guardar?')) onCancel()
     }}>Volver a compras</button>
   </>
 }
@@ -155,6 +158,7 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const confirmDiscard = useConfirmDiscard()
 
   useEffect(() => {
     if (creating) return
@@ -192,7 +196,9 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
       navigate(id)
       setNotice('Compra registrada.')
     }}/> : <>
-      {selected ? <button className="secondary purchase-action" onClick={() => navigate(null)}>Volver a compras</button> :
+      {selected ? <button className="secondary purchase-action" onClick={() => {
+        if (confirmDiscard?.() !== false) navigate(null)
+      }}>Volver a compras</button> :
         <button className="purchase-action" onClick={() => navigate(null, true)}>Nueva compra</button>}
       {loading ? <p role="status">Cargando {selected ? 'compra' : 'compras'}…</p> : error ? <>
         <p role="alert">{error}</p>

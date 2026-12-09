@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useConfirmDiscard, useFormDraft } from './draftGuard'
 
 type CustomerOption = { id: string; legalName: string; tradeName: string | null; active: boolean }
 type ProductOption = { id: string; sku: string; name: string; active: boolean }
@@ -75,6 +76,8 @@ export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) 
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const customerId = customer?.id
+  const draft = useFormDraft()
+  const confirmDiscard = useConfirmDiscard()
 
   useEffect(() => {
     if (!customerId) return
@@ -93,6 +96,7 @@ export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) 
   }, [customerId, query, onExpired])
 
   function closeEditor() {
+    draft.reset()
     setEditor(undefined)
     setSelecting(false)
     setError('')
@@ -141,9 +145,14 @@ export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) 
       }}/> : <>
       <div className="customer-actions catalog-tabs mobile-stack">
         <h2 className="catalog-form-title">{customer.tradeName || customer.legalName}</h2>
-        <button className="secondary" disabled={saving} onClick={() => { setCustomer(null); closeEditor(); setNotice('') }}>Cambiar cliente</button>
+        <button className="secondary" disabled={saving} onClick={() => {
+          if (confirmDiscard?.() === false) return
+          setCustomer(null)
+          closeEditor()
+          setNotice('')
+        }}>Cambiar cliente</button>
       </div>
-      {editor ? <form className="customer-form" onSubmit={save}>
+      {editor ? <form className="customer-form" onSubmit={save} onChange={draft.markChanged}>
         <h3>{editor.title}</h3>
         <label>Precio unitario (MXN)<input autoFocus name="unitPrice" type="number" inputMode="decimal" min="0.01"
           max="9999999999.99" step="0.01" required defaultValue={editor.price?.unitPrice}/></label>

@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import { readCsrfToken } from './session'
+import { useDraftGuard } from './draftGuard'
 
 type Line = {
   id: string; sku: string; productName: string
@@ -30,6 +31,8 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [requestId, setRequestId] = useState<string>()
+  const [editedRequest, setEditedRequest] = useState<string>()
+  useDraftGuard(!!requestId && requestId === editedRequest)
   const [retry, setRetry] = useState<Draft>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -135,7 +138,7 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
       <p role="alert">No se pudieron consultar las entregas.</p>
       <button className="secondary" onClick={() => setRevision(previous => previous + 1)}>Reintentar</button>
     </> : data && <>
-      {requestId ? <form className="customer-form catalog-filters" onSubmit={save}>
+      {requestId ? <form className="customer-form catalog-filters" onSubmit={save} onChange={() => setEditedRequest(requestId)}>
         <h3>Registrar entrega</h3>
         <label>Quién recibió<input ref={recipientInput} name="recipient" autoFocus maxLength={160} required disabled={saving || !!retry}/></label>
         <label className="quote-notes">Observaciones (opcional)

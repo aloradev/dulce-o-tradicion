@@ -12,6 +12,7 @@ import { Purchases } from './Purchases'
 import { Inventory } from './Inventory'
 import { ChangePassword, StaffAccess, roleNames } from './StaffAccess'
 import { navigation, type Section } from './navigation'
+import { DraftGuard } from './draftGuard'
 import './style.css'
 
 function Brand() {
@@ -49,6 +50,22 @@ function App() {
   const logoutDialog = useRef<HTMLDialogElement>(null)
   const logoutCancel = useRef<HTMLButtonElement>(null)
   const logoutTrigger = useRef<HTMLElement | null>(null)
+  const drafts = useRef(new Set<symbol>())
+  const [logoutHasDrafts, setLogoutHasDrafts] = useState(false)
+
+  const registerDraft = useCallback(() => {
+    const key = Symbol()
+    const pending = drafts.current
+    if (!pending.size) window.addEventListener('beforeunload', warnBeforeUnload)
+    pending.add(key)
+    return () => {
+      pending.delete(key)
+      if (!pending.size) window.removeEventListener('beforeunload', warnBeforeUnload)
+    }
+  }, [])
+  function confirmDiscard() {
+    return !drafts.current.size || window.confirm('Hay cambios sin guardar. ¿Descartarlos y continuar?')
+  }
 
   const clearSession = useCallback(() => {
     sessionVersion.current++
@@ -162,29 +179,36 @@ function App() {
   }
 
   function openAccount() {
-    closeProfile()
-    setSection('account')
-    setSectionsOpen(false)
-    setLinkedOrder(null)
-    setLinkedPurchase(null)
-    requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+    if (navigate('account')) closeProfile()
   }
 
   function confirmLogout(trigger: HTMLElement | null) {
     closeProfile()
     logoutTrigger.current = trigger
     setLogoutError('')
+    setLogoutHasDrafts(drafts.current.size > 0)
     logoutDialog.current?.showModal()
     logoutCancel.current?.focus()
   }
 
-  function openOrder(id: string) {
-    setLinkedOrder(id)
-    setSection('orders')
-    requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+  function navigate(next: Section, link?: string) {
+    if (next !== activeSection || link) {
+      if (!confirmDiscard()) return false
+      setLinkedOrder(next === 'orders' ? link ?? null : null)
+      setLinkedPurchase(next === 'purchases' ? link ?? null : null)
+      setSection(next)
+    }
+    setSectionsOpen(false)
+    requestAnimationFrame(() => {
+      const target = main.current?.querySelector<HTMLElement>('h1[tabindex]') ?? main.current
+      target?.focus()
+    })
+    return true
   }
 
-  return <>
+  function openOrder(id: string) { navigate('orders', id) }
+
+  return <DraftGuard.Provider value={{ register: registerDraft, confirmDiscard }}>
     <a className="skip-link" href="#main-content">Ir al contenido principal</a>
     {session ? <div className="workspace">
       <aside className="sidebar" onKeyDown={event => {
@@ -205,18 +229,8 @@ function App() {
               <p className="navigation-label" id={'navigation-' + group.id}>{group.label}</p>
               <ul aria-labelledby={'navigation-' + group.id}>
                 {group.items.map(item => <li key={item.id}>
-                  <button type="button" aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => {
-                    if (item.id !== section) {
-                      setLinkedOrder(null)
-                      setLinkedPurchase(null)
-                    }
-                    setSection(item.id)
-                    setSectionsOpen(false)
-                    requestAnimationFrame(() => {
-                      const target = main.current?.querySelector<HTMLElement>('h1[tabindex]') ?? main.current
-                      target?.focus()
-                    })
-                  }}>
+                  <button type="button" aria-current={activeSection === item.id ? 'page' : undefined}
+                    onClick={() => navigate(item.id)}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                       <path d={item.icon}/>
@@ -256,20 +270,14 @@ function App() {
           {activeSection === 'staff' && <StaffAccess />}
           {activeSection === 'catalog' && <ProductCatalog onExpired={refresh} />}
           {activeSection === 'prices' && <ClientPrices onExpired={refresh} />}
-          {activeSection === 'dashboard' && <Dashboard onExpired={refresh} onOrder={openOrder} onReceivables={() => {
-            setSection('receivables')
-            requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
-          }}/>}
+          {activeSection === 'dashboard' && <Dashboard onExpired={refresh} onOrder={openOrder} onReceivables={() => navigate('receivables')}/>}
           {activeSection === 'quotes' && <Quotes onExpired={refresh} onOrder={openOrder} />}
           {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
           {activeSection === 'receivables' && <Receivables onExpired={refresh} onOrder={openOrder}/>}
           {activeSection === 'deliveries' && <SalesOrders initialId={null} onExpired={refresh} deliveryOnly />}
           {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
-          {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh} onPurchase={id => {
-            setLinkedPurchase(id)
-            setSection('purchases')
-            requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
-          }}/>}
+          {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh}
+            onPurchase={id => navigate('purchases', id)}/>}
           {activeSection === 'account' && <section className="account-page" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
             <div className="account-grid">
@@ -299,7 +307,8 @@ function App() {
         onCancel={event => { if (busy) event.preventDefault() }}
         onClose={() => logoutTrigger.current?.focus()}>
         <h2 id="logout-title">Cerrar sesión</h2>
-        <p id="logout-description">Volverás a la pantalla de acceso.</p>
+        <p id="logout-description">{logoutHasDrafts ?
+          'Si cierras sesión, perderás los cambios sin guardar.' : 'Volverás a la pantalla de acceso.'}</p>
         {logoutError && <p role="alert">{logoutError}</p>}
         {busy && <p role="status">Cerrando sesión…</p>}
         <div className="logout-actions">
@@ -337,7 +346,12 @@ function App() {
         </section>
       </main>
     </div>}
-  </>
+  </DraftGuard.Provider>
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  event.preventDefault()
+  event.returnValue = true
 }
 
 createRoot(document.getElementById('root')!).render(<App />)

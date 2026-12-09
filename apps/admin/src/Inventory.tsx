@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useDraftGuard } from './draftGuard'
 
 type Stock = { id: string; sku: string; name: string; active: boolean; quantity: number; reserved: number; available: number; shortfall: number }
 type Entry = {
@@ -42,6 +43,8 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
   const [exits, setExits] = useState<ExitPage>()
   const [counts, setCounts] = useState<CountPage>()
   const [request, setRequest] = useState<{ id: string; expectedQuantity: number }>()
+  const [editedRequest, setEditedRequest] = useState<string>()
+  useDraftGuard(!!request && request.id === editedRequest)
   const [saving, setSaving] = useState(false)
   const [countError, setCountError] = useState('')
   const [notice, setNotice] = useState('')
@@ -160,7 +163,8 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
         <StockBalance stock={history.product}/>
       </>}
       {detail?.view === 'counts' && counts ? <>
-        {canCount && (request ? <form className="customer-form catalog-filters" onSubmit={saveCount}>
+        {canCount && (request ? <form className="customer-form catalog-filters" onSubmit={saveCount}
+          onChange={() => setEditedRequest(request.id)}>
           <h3>Registrar conteo físico</h3>
           <label>Unidades contadas<input autoFocus name="quantity" type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1}
             required disabled={saving}/></label>

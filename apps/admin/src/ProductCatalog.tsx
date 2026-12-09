@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useFormDraft } from './draftGuard'
 
 type Category = { id: string; name: string; version: string }
 type Product = Category & { sku: string; categoryId: string; categoryName: string; active: boolean }
@@ -20,6 +21,7 @@ export function ProductCatalog({ onExpired }: { onExpired: () => Promise<void> }
   const [loadError, setLoadError] = useState(false)
   const [notice, setNotice] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
+  const draft = useFormDraft()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,6 +49,7 @@ export function ProductCatalog({ onExpired }: { onExpired: () => Promise<void> }
   }, [query, onExpired])
 
   function closeEditor() {
+    draft.reset()
     setEditor(null)
     setError('')
     requestAnimationFrame(() => title.current?.focus())
@@ -104,7 +107,7 @@ export function ProductCatalog({ onExpired }: { onExpired: () => Promise<void> }
   return <section className="customer-panel" aria-labelledby="catalog-title">
     <h1 id="catalog-title" ref={title} tabIndex={-1}>Productos y categorías</h1>
     {notice && <p role="status">{notice}</p>}
-    {editor ? <form className="customer-form" onSubmit={save}>
+    {editor ? <form className="customer-form" onSubmit={save} onChange={draft.markChanged}>
       <h2 className="catalog-form-title">{editor.kind === 'product' ?
         (editor.value ? 'Editar producto' : 'Nuevo producto') :
         (editor.value ? 'Editar categoría' : 'Nueva categoría')}</h2>

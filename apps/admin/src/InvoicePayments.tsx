@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
 import { formatMxn } from './money'
+import { useDraftGuard } from './draftGuard'
 
 type Payment = { id: string; amount: string; receivedOn: string; reference: string | null }
 type PaymentPage = { items: Payment[]; hasNext: boolean; balance: string }
@@ -29,6 +30,7 @@ export function InvoicePayments({ endpoint, onRecorded, onClose, onExpired, clos
   const dateInput = useRef<HTMLInputElement>(null)
   const referenceInput = useRef<HTMLInputElement>(null)
   const fieldId = useId()
+  useDraftGuard(!!(draft?.amount || draft?.receivedOn || draft?.reference))
 
   useEffect(() => {
     const request = new AbortController()

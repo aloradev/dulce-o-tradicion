@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useDraftGuard } from './draftGuard'
 
 type PurchaseLine = { id: string; sku: string; productName: string; quantity: number; received: number }
 type Receipt = {
@@ -18,6 +19,7 @@ export function PurchaseReceipts({ purchaseId, lines, onExpired, onRefresh }: {
   const [page, setPage] = useState({ number: 1 })
   const [history, setHistory] = useState<ReceiptPage>()
   const [requestId, setRequestId] = useState<string>()
+  const [editedRequest, setEditedRequest] = useState<string>()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState(false)
@@ -25,6 +27,7 @@ export function PurchaseReceipts({ purchaseId, lines, onExpired, onRefresh }: {
   const heading = useRef<HTMLHeadingElement>(null)
   const endpoint = '/api/purchases/' + purchaseId + '/receipts'
   const pendingLines = lines.filter(line => line.received < line.quantity)
+  useDraftGuard(!!requestId && requestId === editedRequest)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,7 +77,7 @@ export function PurchaseReceipts({ purchaseId, lines, onExpired, onRefresh }: {
 
   return <section className="catalog-filters" aria-labelledby="receipts-title">
     <h2 className="catalog-form-title" id="receipts-title" ref={heading} tabIndex={-1}>Recepciones</h2>
-    {requestId ? <form className="catalog-filters" onSubmit={save}>
+    {requestId ? <form className="catalog-filters" onSubmit={save} onChange={() => setEditedRequest(requestId)}>
       <h3>Nueva recepción</h3>
       <label className="quote-notes">Referencia de remisión (opcional)
         <input maxLength={160} name="reference" autoFocus disabled={saving}/>

@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import { readCsrfToken } from './session'
+import { useDraftGuard } from './draftGuard'
 
 const reasons: Record<string, string> = {
   RecipientUnavailable: 'No había quién recibiera',
@@ -30,6 +31,7 @@ export function DeliveryIncidents({ orderId, onExpired, ref }: {
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const reasonInput = useRef<HTMLSelectElement>(null)
+  useDraftGuard(!!(draft?.reason || draft?.details))
 
   function start() {
     if (draft) {

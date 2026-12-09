@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Picker } from './ClientPrices'
 import { readCsrfToken } from './session'
+import { useDraftGuard } from './draftGuard'
 
 type Customer = { id: string; legalName: string; tradeName: string | null; active: boolean }
 type Product = { id: string; sku: string; productName: string; unitPrice: number; active: boolean }
@@ -20,6 +21,7 @@ export function DirectOrderForm({ onCancel, onCreated, onExpired }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  useDraftGuard(lines.length > 0 || !!reference)
 
   function focusHeading() {
     requestAnimationFrame(() => heading.current?.focus())

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useFormDraft } from './draftGuard'
 
 export const roleNames: Record<string, string> = {
   Admin: 'Administración', Assistant: 'Auxiliar', Purchasing: 'Compras', Delivery: 'Entregas',
@@ -37,8 +38,10 @@ export function StaffAccess() {
   const newAccountButton = useRef<HTMLButtonElement>(null)
   const [created, setCreated] = useState(false)
   const [revision, setRevision] = useState(0)
+  const draft = useFormDraft()
 
   function closeForm() {
+    draft.reset()
     setAdding(false)
     setError('')
     requestAnimationFrame(() => newAccountButton.current?.focus())
@@ -85,7 +88,7 @@ export function StaffAccess() {
       setError('')
       setRevision(previous => previous + 1)
     }}>Reintentar consulta</button>}
-    {accounts && (adding ? <form className="customer-form" onSubmit={create}>
+    {accounts && (adding ? <form className="customer-form" onSubmit={create} onChange={draft.markChanged}>
       <h2 className="catalog-form-title">Nueva cuenta</h2>
       <label>Usuario<input name="userName" autoFocus autoComplete="off" required maxLength={256}/></label>
       <label>Rol<select className="role-select" name="role" defaultValue="" required>
@@ -113,8 +116,10 @@ export function ChangePassword() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const changeButton = useRef<HTMLButtonElement>(null)
+  const draft = useFormDraft()
 
   function closeForm() {
+    draft.reset()
     setOpen(false)
     setError('')
     requestAnimationFrame(() => changeButton.current?.focus())
@@ -142,7 +147,7 @@ export function ChangePassword() {
 
   return <section className="password-settings" aria-label="Contraseña de la cuenta">
     {saved && <p role="status">Contraseña actualizada.</p>}
-    {open ? <form className="customer-form password-form" onSubmit={save}>
+    {open ? <form className="customer-form password-form" onSubmit={save} onChange={draft.markChanged}>
       <label>Contraseña actual<input name="currentPassword" autoFocus type="password" autoComplete="current-password" required maxLength={1024}/></label>
       <label>Nueva contraseña<input name="newPassword" type="password" autoComplete="new-password" aria-describedby="new-password-rules" required minLength={12} maxLength={1024}/></label>
       <p id="new-password-rules">Usa al menos 12 caracteres, con mayúsculas, minúsculas, un número y un símbolo.</p>

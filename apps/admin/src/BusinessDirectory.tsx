@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useFormDraft } from './draftGuard'
 
 type DirectoryRow = {
   id: string
@@ -40,8 +41,10 @@ export function BusinessDirectory({ kind, onExpired }: {
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
+  const draft = useFormDraft()
 
   function closeEditor() {
+    draft.reset()
     setEditor(null)
     setActionError('')
     requestAnimationFrame(() => heading.current?.focus())
@@ -123,7 +126,7 @@ export function BusinessDirectory({ kind, onExpired }: {
     </h1>
     {notice && <p role="status">{notice}</p>}
     {actionError && <p role="alert">{actionError}</p>}
-    {editor ? <form className="customer-form directory-editor" onSubmit={save} key={editor.id}>
+    {editor ? <form className="customer-form directory-editor" onSubmit={save} onChange={draft.markChanged} key={editor.id}>
       <label>{isSupplier ? 'Nombre o razón social' : 'Razón social'} (obligatoria)
         <input name="legalName" defaultValue={editor.legalName} autoFocus required maxLength={200}/>
       </label>

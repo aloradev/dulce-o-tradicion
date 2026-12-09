@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { readCsrfToken } from './session'
+import { useFormDraft } from './draftGuard'
 
 type Reservation = {
   id: string; sku: string; productName: string; pending: number; reserved: number; available: number
@@ -19,6 +20,7 @@ export function OrderReservations({ orderId, onExpired, stockRevision, onStockCh
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const draft = useFormDraft()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,6 +37,7 @@ export function OrderReservations({ orderId, onExpired, stockRevision, onStockCh
   }, [endpoint, revision, stockRevision, onExpired])
 
   function close() {
+    draft.reset()
     setEditor(undefined)
     setError('')
     requestAnimationFrame(() => heading.current?.focus())
@@ -74,7 +77,7 @@ export function OrderReservations({ orderId, onExpired, stockRevision, onStockCh
     {waiting && !editor ? <p role="status">Consultando reservas…</p> : loadError && !editor ? <>
       <p role="alert">No se pudieron consultar las reservas.</p>
       <button className="secondary" onClick={() => setRevision(previous => previous + 1)}>Reintentar</button>
-    </> : editor ? <form onSubmit={save} className="customer-form catalog-filters">
+    </> : editor ? <form onSubmit={save} onChange={draft.markChanged} className="customer-form catalog-filters">
       <h3>{editor.line.sku} · {editor.line.productName}</h3>
       <label>Unidades reservadas para este pedido
         <input name="quantity" type="number" min={0} max={Math.min(editor.line.pending, editor.line.reserved + editor.line.available)}

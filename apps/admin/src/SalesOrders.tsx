@@ -6,6 +6,7 @@ import { DeliveryIncidents } from './DeliveryIncidents'
 import { OrderInvoices } from './OrderInvoices'
 import { OrderFinancialSummary } from './OrderFinancialSummary'
 import { formatMxn } from './money'
+import { useConfirmDiscard } from './draftGuard'
 
 type OrderRow = {
   id: string
@@ -52,6 +53,7 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
   const reservationsSection = useRef<HTMLDivElement>(null)
   const deliveriesSection = useRef<HTMLDivElement>(null)
   const invoicesSection = useRef<HTMLDivElement>(null)
+  const confirmDiscard = useConfirmDiscard()
 
   useEffect(() => {
     const request = new AbortController()
@@ -110,7 +112,9 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
       select(id)
       setNotice('Pedido registrado.')
     }}/> : <>
-    {selectedId ? <button className="secondary mobile-full" onClick={() => select(null)}>{deliveryOnly ? 'Volver a entregas' : 'Volver a pedidos'}</button> :
+    {selectedId ? <button className="secondary mobile-full" onClick={() => {
+      if (confirmDiscard?.() !== false) select(null)
+    }}>{deliveryOnly ? 'Volver a entregas' : 'Volver a pedidos'}</button> :
       <div className="customer-actions catalog-tabs">
         <form className={deliveryOnly ? 'order-queue-filters' : 'customer-actions picker-search'} onSubmit={search}>
           <label className="price-search">Buscar por folio, cliente o referencia
