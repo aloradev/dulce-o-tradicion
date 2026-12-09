@@ -28,9 +28,10 @@ const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: '
 const units = new Intl.NumberFormat('es-MX')
 type DeliveryStatus = 'pending' | 'complete' | 'all'
 
-export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
+export function SalesOrders({ initialId, onExpired, onReceivable, deliveryOnly = false }: {
   initialId: string | null
   onExpired: () => Promise<void>
+  onReceivable?: (fiscalId: string) => void
   deliveryOnly?: boolean
 }) {
   const endpoint = deliveryOnly ? '/api/delivery-orders' : '/api/orders'
@@ -161,7 +162,9 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
         </div> : <nav className="customer-actions order-quick-actions" aria-label="Secciones del pedido">
           <button type="button" className="secondary" onClick={() => reservationsSection.current?.focus()}>Inventario y reservas</button>
           <button type="button" className="secondary" onClick={() => deliveriesSection.current?.focus()}>Entregas</button>
-          <button type="button" className="secondary" onClick={() => invoicesSection.current?.focus()}>Facturación</button>
+          <button type="button" className="secondary" onClick={() => {
+            invoicesSection.current?.querySelector<HTMLElement>('#order-invoices-title')?.focus()
+          }}>Facturas y cobros</button>
         </nav>}
       </section>
       {!deliveryOnly && order.lines && order.subtotal !== undefined && <>
@@ -185,7 +188,7 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
       {!deliveryOnly && <div ref={invoicesSection} tabIndex={-1} role="region" aria-label="Facturación">
         <OrderFinancialSummary key={order.id} orderId={order.id} revision={financialRevision} onExpired={onExpired}
           onBalance={setBalance}/>
-        <OrderInvoices key={'invoices-' + order.id} orderId={order.id} onExpired={onExpired}
+        <OrderInvoices key={'invoices-' + order.id} orderId={order.id} onExpired={onExpired} onReceivable={onReceivable}
           onFinancialChange={() => { setBalance(undefined); setFinancialRevision(value => value + 1) }}/>
       </div>}
     </> : rows && <>

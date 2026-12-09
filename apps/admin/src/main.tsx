@@ -33,6 +33,7 @@ function App() {
   const [section, setSection] = useState<Section>('dashboard')
   const [linkedOrder, setLinkedOrder] = useState<string | null>(null)
   const [linkedPurchase, setLinkedPurchase] = useState<string | null>(null)
+  const [linkedInvoice, setLinkedInvoice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -77,6 +78,7 @@ function App() {
     setSection('dashboard')
     setLinkedOrder(null)
     setLinkedPurchase(null)
+    setLinkedInvoice('')
     setError('')
     setLogoutError('')
     setSession(null)
@@ -196,6 +198,7 @@ function App() {
       if (!confirmDiscard()) return false
       setLinkedOrder(next === 'orders' ? link ?? null : null)
       setLinkedPurchase(next === 'purchases' ? link ?? null : null)
+      setLinkedInvoice(next === 'receivables' ? link ?? '' : '')
       setSection(next)
     }
     setSectionsOpen(false)
@@ -272,8 +275,9 @@ function App() {
           {activeSection === 'prices' && <ClientPrices onExpired={refresh} />}
           {activeSection === 'dashboard' && <Dashboard onExpired={refresh} onOrder={openOrder} onReceivables={() => navigate('receivables')}/>}
           {activeSection === 'quotes' && <Quotes onExpired={refresh} onOrder={openOrder} />}
-          {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh} />}
-          {activeSection === 'receivables' && <Receivables onExpired={refresh} onOrder={openOrder}/>}
+          {activeSection === 'orders' && <SalesOrders initialId={linkedOrder} onExpired={refresh}
+            onReceivable={fiscalId => navigate('receivables', fiscalId)} />}
+          {activeSection === 'receivables' && <Receivables initialInvoice={linkedInvoice} onExpired={refresh} onOrder={openOrder}/>}
           {activeSection === 'deliveries' && <SalesOrders initialId={null} onExpired={refresh} deliveryOnly />}
           {activeSection === 'purchases' && <Purchases initialId={linkedPurchase} onExpired={refresh} />}
           {activeSection === 'inventory' && <Inventory canCount={!!administrator} onExpired={refresh}

@@ -18,16 +18,23 @@ type Receivable = Amounts & {
 type Page = { items: Receivable[]; summary: Amounts & { count: number }; hasNext: boolean }
 const units = new Intl.NumberFormat('es-MX')
 
-export function Receivables({ onExpired, onOrder }: {
+export function Receivables({ initialInvoice = '', onExpired, onOrder }: {
+  initialInvoice?: string
   onExpired: () => Promise<void>
   onOrder: (id: string) => void
 }) {
-  const [query, setQuery] = useState<{ search: string; status: Status; page: number }>({ search: '', status: 'pending', page: 1 })
+  const [query, setQuery] = useState<{ search: string; status: Status; page: number }>({
+    search: initialInvoice, status: initialInvoice ? 'all' : 'pending', page: 1,
+  })
   const [data, setData] = useState<Page>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Receivable>()
   const heading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (initialInvoice) heading.current?.focus()
+  }, [initialInvoice])
 
   useEffect(() => {
     const request = new AbortController()
@@ -83,10 +90,10 @@ export function Receivables({ onExpired, onOrder }: {
     <div hidden={!!selected}>
     <form className="receivables-filters" onSubmit={search}>
       <label>Cliente, pedido, folio o UUID
-        <input type="search" name="search" maxLength={160}/>
+        <input type="search" name="search" maxLength={160} defaultValue={initialInvoice}/>
       </label>
       <label>Estado de la factura
-        <select className="role-select" name="status" defaultValue="pending">
+        <select className="role-select" name="status" defaultValue={initialInvoice ? 'all' : 'pending'}>
           <option value="pending">Con saldo pendiente</option>
           <option value="settled">Sin saldo pendiente</option>
           <option value="all">Todas</option>
