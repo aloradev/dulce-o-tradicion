@@ -37,6 +37,12 @@ function Brand() {
   </div>
 }
 
+function Avatar({ name }: { name: string }) {
+  const parts = name.trim().split(/[\s._@-]+/u).filter(Boolean)
+  const initials = parts.slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase('es-MX')
+  return <span className="profile-avatar" aria-hidden="true">{initials || '?'}</span>
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>()
   const [section, setSection] = useState<Section>('dashboard')
@@ -48,11 +54,17 @@ function App() {
   const [userName, setUserName] = useState('')
   const [password, setPassword] = useState('')
   const [signedOut, setSignedOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
   const [sectionsOpen, setSectionsOpen] = useState(false)
   const sectionsToggle = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
   const sessionChannel = useRef<BroadcastChannel | null>(null)
   const sessionVersion = useRef(0)
+  const profile = useRef<HTMLDetailsElement>(null)
+  const profileToggle = useRef<HTMLElement>(null)
+  const logoutDialog = useRef<HTMLDialogElement>(null)
+  const logoutCancel = useRef<HTMLButtonElement>(null)
+  const logoutTrigger = useRef<HTMLElement | null>(null)
 
   const clearSession = useCallback(() => {
     sessionVersion.current++
@@ -65,6 +77,7 @@ function App() {
     setLinkedOrder(null)
     setLinkedPurchase(null)
     setError('')
+    setLogoutError('')
     setSession(null)
     requestAnimationFrame(() => main.current?.focus())
   }, [])
@@ -135,13 +148,13 @@ function App() {
   async function logout() {
     if (busy) return
     setBusy(true)
-    setError('')
+    setLogoutError('')
     try {
       await changeSession('logout')
       clearSession()
       sessionChannel.current?.postMessage('signed-out')
     } catch (cause) {
-      setError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message :
+      setLogoutError(cause instanceof Error && !(cause instanceof TypeError) ? cause.message :
         'No se pudo confirmar el cierre de sesión. Revisa tu conexión e intenta de nuevo.')
     } finally { setBusy(false) }
   }
@@ -153,7 +166,29 @@ function App() {
     (purchasing && (item.id === 'suppliers' || item.id === 'catalog' || item.id === 'purchases' || item.id === 'inventory')))
   const activeSection = allowedNavigation.some(item => item.id === section) ? section :
     purchasing ? 'suppliers' : delivery ? 'deliveries' : 'account'
+  const sectionLabel = allowedNavigation.find(item => item.id === activeSection)?.label
   const role = session?.roles.map(value => roleNames[value] ?? value).join(', ')
+
+  function closeProfile() {
+    if (profile.current) profile.current.open = false
+  }
+
+  function openAccount() {
+    closeProfile()
+    setSection('account')
+    setSectionsOpen(false)
+    setLinkedOrder(null)
+    setLinkedPurchase(null)
+    requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
+  }
+
+  function confirmLogout(trigger: HTMLElement | null) {
+    closeProfile()
+    logoutTrigger.current = trigger
+    setLogoutError('')
+    logoutDialog.current?.showModal()
+    logoutCancel.current?.focus()
+  }
 
   function openOrder(id: string) {
     setLinkedOrder(id)
@@ -174,7 +209,7 @@ function App() {
           aria-expanded={sectionsOpen} aria-controls="workspace-sections"
           onClick={() => setSectionsOpen(open => !open)}>
           <span>Secciones</span>
-          <strong>{allowedNavigation.find(item => item.id === activeSection)?.label}</strong>
+          <strong>{sectionLabel}</strong>
         </button>
         <nav id="workspace-sections" aria-label="Secciones del panel">
           {allowedNavigation.map(item =>
@@ -196,10 +231,23 @@ function App() {
       </aside>
       <div className="workspace-body">
         <header className="workspace-header">
-          <div className="profile-summary"><strong>{session.name}</strong><span>{role}</span></div>
-          <button className="secondary" type="button" disabled={busy} onClick={() => void logout()}>
-            {busy ? 'Cerrando sesión…' : 'Cerrar sesión'}
-          </button>
+          <details className="profile-menu" ref={profile}
+            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeProfile() }}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || !event.currentTarget.open) return
+              event.preventDefault()
+              closeProfile()
+              profileToggle.current?.focus()
+            }}>
+            <summary className="profile-trigger" ref={profileToggle}>
+              <Avatar name={session.name}/>
+              <span className="profile-summary"><strong>{session.name}</strong><span>{role}</span></span>
+            </summary>
+            <div className="profile-options">
+              <button type="button" onClick={openAccount}>Mi cuenta</button>
+              <button className="profile-logout" type="button" onClick={() => confirmLogout(profileToggle.current)}>Cerrar sesión</button>
+            </div>
+          </details>
         </header>
         <main id="main-content" ref={main} tabIndex={-1} className="workspace-content">
           {error && <p role="alert">{error}</p>}
@@ -222,16 +270,44 @@ function App() {
             setSection('purchases')
             requestAnimationFrame(() => main.current?.querySelector('h1')?.focus())
           }}/>}
-          {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
+          {activeSection === 'account' && <section className="account-page" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
-            <dl className="account-details account-profile">
-              <div><dt>Usuario</dt><dd>{session.name}</dd></div>
-              <div><dt>Rol</dt><dd>{role}</dd></div>
-            </dl>
-            <ChangePassword key={session.id} />
+            <div className="account-grid">
+              <section className="customer-panel account-card" aria-labelledby="personal-title">
+                <h2 className="catalog-form-title" id="personal-title">Perfil</h2>
+                <div className="account-identity">
+                  <Avatar name={session.name}/>
+                  <dl><div><dt>Usuario</dt><dd>{session.name}</dd></div><div><dt>Rol</dt><dd>{role}</dd></div></dl>
+                </div>
+              </section>
+              <section className="customer-panel account-card" aria-labelledby="security-title">
+                <h2 className="catalog-form-title" id="security-title">Seguridad</h2>
+                <ChangePassword key={session.id} />
+              </section>
+              <section className="customer-panel account-card account-session" aria-labelledby="session-title">
+                <div>
+                  <h2 className="catalog-form-title" id="session-title">Sesión actual</h2>
+                  <p>Saldrás del panel en las pestañas de este navegador.</p>
+                </div>
+                <button className="session-end" type="button" onClick={event => confirmLogout(event.currentTarget)}>Cerrar sesión</button>
+              </section>
+            </div>
           </section>}
         </main>
       </div>
+      <dialog className="logout-dialog" ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-description"
+        onCancel={event => { if (busy) event.preventDefault() }}
+        onClose={() => logoutTrigger.current?.focus()}>
+        <h2 id="logout-title">Cerrar sesión</h2>
+        <p id="logout-description">Volverás a la pantalla de acceso.</p>
+        {logoutError && <p role="alert">{logoutError}</p>}
+        {busy && <p role="status">Cerrando sesión…</p>}
+        <div className="logout-actions">
+          <button className="secondary" type="button" ref={logoutCancel} disabled={busy}
+            onClick={() => logoutDialog.current?.close()}>Seguir en el panel</button>
+          <button className="session-end" type="button" disabled={busy} onClick={() => void logout()}>Cerrar sesión</button>
+        </div>
+      </dialog>
     </div> : <div className="sign-in">
       <div className="sign-in-brand">
         <img className="sign-in-logo" src={`${import.meta.env.BASE_URL}brand/dulce-o-tradicion.webp`}
@@ -240,7 +316,7 @@ function App() {
       <main id="main-content" ref={main} tabIndex={-1} className="sign-in-main">
         <section className="sign-in-card" aria-labelledby="login-title">
           <h1 id="login-title">{session === undefined ? 'Panel de trabajo' : 'Iniciar sesión'}</h1>
-          {signedOut && <p role="status">Sesión cerrada.</p>}
+          {signedOut && <p className="sign-out-status" role="status">Sesión cerrada correctamente.</p>}
           {session === undefined ? (error ?
             <><p role="alert">{error}</p><button type="button" onClick={refresh}>Reintentar</button></> :
             <p role="status">Consultando tu sesión…</p>) :
