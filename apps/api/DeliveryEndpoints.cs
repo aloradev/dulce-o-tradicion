@@ -61,7 +61,7 @@ internal static class DeliveryEndpoints
             OrderLines(orderId, db).OrderBy(x => x.ProductName).ThenBy(x => x.Id), db).ToListAsync(ct);
         var productIds = lines.Select(x => x.ProductId).Distinct().ToArray();
         var balances = await InventoryEndpoints.WithBalances(db.Products.Where(x => productIds.Contains(x.Id)), db)
-            .ToDictionaryAsync(x => x.Id, x => x.Quantity, ct);
+            .ToDictionaryAsync(x => x.Id, ct);
         var rows = await db.OrderDeliveries.AsNoTracking().Where(x => x.SalesOrderId == orderId)
             .OrderByDescending(x => x.Number).Skip((current - 1) * PageSize).Take(PageSize + 1)
             .Select(x => new
@@ -75,7 +75,8 @@ internal static class DeliveryEndpoints
             lines = lines.Select(x => new
             {
                 x.Id, x.Sku, x.ProductName, x.Ordered, x.Delivered, x.Pending, x.Reserved,
-                Deliverable = Math.Min(Math.Min(x.Pending, x.Reserved), balances[x.ProductId])
+                Deliverable = Math.Max(0, Math.Min(Math.Min(x.Pending,
+                    x.Reserved + balances[x.ProductId].Available), balances[x.ProductId].Quantity))
             }),
             items = rows.Take(PageSize), hasNext = rows.Count > PageSize
         });
@@ -109,16 +110,30 @@ internal static class DeliveryEndpoints
             var fulfillment = await ReservationEndpoints.WithFulfillment(
                 OrderLines(orderId, db).Where(x => ids.Contains(x.Id)), db).ToListAsync(ct);
             if (fulfillment.Count != ids.Length) return Invalid("lines", "Selecciona partidas de este pedido.");
-            if (fulfillment.Any(x => quantities[x.Id] > x.Pending || quantities[x.Id] > x.Reserved))
-                return Conflict("Una cantidad supera lo pendiente o la reserva del pedido. Consulta los saldos vigentes.");
+            if (fulfillment.Any(x => quantities[x.Id] > x.Pending))
+                return Conflict("Una cantidad supera lo pendiente de entregar. Consulta los saldos vigentes.");
 
             var requested = fulfillment.GroupBy(x => x.ProductId)
                 .ToDictionary(x => x.Key, x => x.Sum(line => quantities[line.Id]));
+            var additional = fulfillment.GroupBy(x => x.ProductId)
+                .ToDictionary(x => x.Key, x => x.Sum(line => Math.Max(0, quantities[line.Id] - line.Reserved)));
             var productIds = requested.Keys.ToArray();
             var balances = await InventoryEndpoints.WithBalances(db.Products.Where(x => productIds.Contains(x.Id)), db)
                 .ToListAsync(ct);
             if (balances.Any(x => requested[x.Id] > x.Quantity))
                 return Conflict("Las existencias físicas no alcanzan para esta entrega. Consulta a almacén.");
+            if (balances.Any(x => additional[x.Id] > x.Available))
+                return Conflict("No hay suficientes unidades libres para entregar sin afectar reservas de otros pedidos.");
+
+            foreach (var line in fulfillment)
+            {
+                if (quantities[line.Id] <= line.Reserved) continue;
+                db.StockReservations.Add(new StockReservation
+                {
+                    Id = Guid.NewGuid(), SalesOrderLineId = line.Id, RecordedById = actor,
+                    PreviousQuantity = line.Reserved, Quantity = quantities[line.Id]
+                });
+            }
 
             var delivery = new OrderDelivery
             {

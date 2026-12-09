@@ -129,9 +129,14 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
         purchase.HasMany(x => x.Lines).WithOne().HasForeignKey("PurchaseId").IsRequired().OnDelete(DeleteBehavior.Cascade);
 
         var purchaseLine = modelBuilder.Entity<SupplierPurchaseLine>();
-        purchaseLine.ToTable("supplier_purchase_lines", table => table.HasCheckConstraint(
-            "CK_supplier_purchase_lines_amount", "\"Quantity\" BETWEEN 1 AND 100000 AND \"UnitCost\" > 0"));
+        purchaseLine.ToTable("supplier_purchase_lines", table =>
+        {
+            table.HasCheckConstraint("CK_supplier_purchase_lines_amount", "\"Quantity\" BETWEEN 1 AND 100000 AND \"UnitCost\" > 0");
+            table.HasCheckConstraint("CK_supplier_purchase_lines_allocation",
+                "\"AllocatedQuantity\" BETWEEN 0 AND \"Quantity\" AND (\"SalesOrderLineId\" IS NOT NULL OR \"AllocatedQuantity\" = 0)");
+        });
         purchaseLine.Property(x => x.UnitCost).HasPrecision(12, 2);
+        purchaseLine.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         purchaseLine.HasOne(x => x.SalesOrderLine).WithMany().HasForeignKey(x => x.SalesOrderLineId).OnDelete(DeleteBehavior.Restrict);
         purchaseLine.HasIndex("PurchaseId", nameof(SupplierPurchaseLine.SalesOrderLineId)).IsUnique();
 

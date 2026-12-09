@@ -118,7 +118,7 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
   const lines = data?.lines ?? []
   const complete = lines.length > 0 && lines.every(line => line.pending === 0)
   const canDeliver = lines.some(line => line.deliverable > 0)
-  const hasReservation = lines.some(line => line.reserved > 0)
+  const canComplete = canDeliver && lines.every(line => line.deliverable >= line.pending)
 
   function start() {
     if (requestId) {
@@ -144,6 +144,17 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
         <label className="quote-notes">Observaciones (opcional)
           <textarea name="notes" maxLength={500} rows={3} disabled={saving || !!retry}/>
         </label>
+        {canComplete && <div className="customer-actions">
+          <button type="button" className="secondary" disabled={saving || !!retry} onClick={event => {
+            const form = event.currentTarget.form
+            for (const line of lines) {
+              const input = form?.elements.namedItem(line.id)
+              if (input instanceof HTMLInputElement) input.value = String(line.pending)
+            }
+            setEditedRequest(requestId)
+            setError('')
+          }}>Capturar todas las unidades pendientes</button>
+        </div>}
         <ul className="customer-list delivery-form-lines">{lines.filter(line => line.deliverable > 0).map(line => <li className="quote-line" key={line.id}>
           <div><strong>{line.productName}</strong><p>{line.sku} · Listas para entregar {units.format(line.deliverable)}</p></div>
           <label>Unidades entregadas
@@ -161,14 +172,13 @@ export function OrderDeliveries({ orderId, stockRevision, onStockChange, onExpir
         </div>
       </form> : <>
         <p>{complete ? 'Pedido entregado en su totalidad.' : canDeliver ?
-          'Registra las unidades que recibió el cliente. Se descontarán del inventario y de la reserva.' : hasReservation ?
-          'Hay unidades reservadas, pero faltan existencias físicas. Consulta a almacén antes de registrar la entrega.' :
-          'No hay unidades reservadas para entregar. Solicita a administración que reserve las partidas pendientes.'}</p>
+          'Registra las unidades que recibió el cliente. Se descontarán del inventario.' :
+          'No hay unidades disponibles para este pedido. Consulta las existencias y reservas en almacén.'}</p>
         {canDeliver && <button className="catalog-filters" type="button" onClick={start}>Registrar entrega</button>}
         <ul className="customer-list">{lines.map(line => <li key={line.id}>
           <div><strong>{line.productName}</strong>
             <p>{line.sku} · Entregadas {units.format(line.delivered)} de {units.format(line.ordered)} · Pendientes {units.format(line.pending)} · Reservadas {units.format(line.reserved)}</p>
-            {line.deliverable < line.reserved && <p>Listas para entregar {units.format(line.deliverable)}</p>}
+            {line.pending > 0 && <p>Listas para entregar {units.format(line.deliverable)}</p>}
           </div>
         </li>)}</ul>
         <h3 className="catalog-form-title catalog-filters">Historial</h3>

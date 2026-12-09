@@ -201,7 +201,7 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$next_receipt" "$receipt_url")"
 "${http[@]}" --fail "$receipt_url" | jq -e '(.items | length) == 2 and .items[1].reference == "REM-01"'
 "${http[@]}" --fail "$base/api/purchases/$purchase_id" | jq -e '.lines[0].received == 2'
 "${http[@]}" --fail "$base/api/inventory?search=EM-01" |
-  jq -e '(.items | length) == 1 and .items[0].sku == "EM-01" and .items[0].quantity == 2'
+  jq -e '(.items | length) == 1 and .items[0].sku == "EM-01" and (.items[0] | .quantity == 2 and .reserved == 2 and .available == 0)'
 "${http[@]}" --fail "$base/api/inventory/$product_id/entries" |
   jq -e --arg purchase "$purchase_id" '(.items | length) == 2 and all(.items[]; .purchaseId == $purchase and .quantity == 1)'
 zero_stock_product=$(jq -c '.sku = "EM-02" | .name = "Producto sin recepciones"' <<< "$product")
@@ -230,7 +230,7 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$adjustment" "$count_url")" = 2
 "${http[@]}" --fail "$base/api/inventory?search=EM-01" | jq -e '.items[0].quantity == 1'
 
 reservation_id=$(cat /proc/sys/kernel/random/uuid)
-reserve=$(jq -nc --arg id "$reservation_id" '{id:$id,expected:0,quantity:1}')
+reserve=$(jq -nc --arg id "$reservation_id" '{id:$id,expected:2,quantity:1}')
 reserve_url="$base/api/orders/$direct_id/reservations/$line_id"
 test "$(status -X PUT --json "$reserve" "$reserve_url")" = 400
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reserve" "$reserve_url")" = 204
@@ -240,7 +240,7 @@ test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reserve" "$reserve_url"
 "${http[@]}" --fail "$base/api/inventory?search=EM-01" |
   jq -e '.items[0] | .quantity == 1 and .reserved == 1 and .available == 0'
 second_line=$("${http[@]}" --fail "$base/api/orders/$order_id/reservations" | jq -er '.[0].id')
-second_reserve=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$reserve")
+second_reserve=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .expected = 0' <<< "$reserve")
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$second_reserve" "$base/api/orders/$order_id/reservations/$second_line")" = 400
 release=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .expected = 1 | .quantity = 0' <<< "$reserve")
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$release" "$reserve_url")" = 204
@@ -267,8 +267,6 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$delivery" "$delivery_url")" = 
 
 recount=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" '{id:$id,expectedQuantity:0,countedQuantity:4,reason:"Reposición"}')
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$recount" "$count_url")" = 204
-delivery_reserve=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .quantity = 3' <<< "$reserve")
-test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$delivery_reserve" "$reserve_url")" = 204
 test "$(status -X POST -H "X-CSRF-TOKEN: $token" "$base/api/auth/logout")" = 204
 token=$(csrf)
 test "$(status -H "X-CSRF-TOKEN: $token" --json "$assistant_payload" "$base/api/auth/login")" = 204
@@ -308,7 +306,7 @@ test "$(status -H "X-CSRF-TOKEN: $token" --json "$changed_incident" "$incident_u
 "${http[@]}" --fail "$incident_url" |
   jq -e '(.items | length) == 1 and .items[0].reason == "RecipientUnavailable" and .items[0].details == "Recepción cerrada"'
 "${http[@]}" --fail "$delivery_url" |
-  jq -e '.lines[0] | .delivered == 1 and .reserved == 2 and .pending == 2 and (has("unitPrice") | not)'
+  jq -e '.lines[0] | .delivered == 1 and .reserved == 0 and .pending == 2 and .deliverable == 2 and (has("unitPrice") | not)'
 "${http[@]}" --fail "$base/api/delivery-orders?status=pending" |
   jq -e --arg id "$direct_id" 'any(.items[]; .id == $id and .pending == 2)'
 
@@ -337,7 +335,7 @@ token=$(csrf)
   jq -e '.items[0] | .quantity == 1 and .reserved == 1 and .available == 0 and .shortfall == 0'
 "${http[@]}" --fail "$base/api/inventory/$product_id/exits" |
   jq -e '(.items | length) == 2 and ([.items[].quantity] | add) == 3'
-reopen_reservation=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id' <<< "$reserve")
+reopen_reservation=$(jq -c --arg id "$(cat /proc/sys/kernel/random/uuid)" '.id = $id | .expected = 0' <<< "$reserve")
 test "$(status -X PUT -H "X-CSRF-TOKEN: $token" --json "$reopen_reservation" "$reserve_url")" = 400
 
 invoice_url="$base/api/orders/$direct_id/invoices"
@@ -429,3 +427,37 @@ second_invoice_xml=${second_invoice_xml/450.00/10.00}
 test "$(invoice_status "$second_invoice_xml" "$invoice_url")" = 201
 "${http[@]}" --fail "$financial_url" | jq -e '
   .purchaseSubtotal == "210.75" and .invoiced == "533.50" and .collected == "522.00" and .receivable == "11.50"'
+
+bulk_order_id=$(cat /proc/sys/kernel/random/uuid)
+bulk_order=$(jq -c --arg id "$bulk_order_id" '.id = $id | .lines[0].quantity = 100' <<< "$direct")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$bulk_order" "$base/api/orders")" = 201
+bulk_line=$("${http[@]}" --fail "$base/api/purchases/orders/$bulk_order_id" | jq -er '.[0].id')
+bulk_purchase_id=$(cat /proc/sys/kernel/random/uuid)
+bulk_purchase=$(jq -c --arg id "$bulk_purchase_id" --arg order "$bulk_order_id" --arg line "$bulk_line" \
+  '.id = $id | .salesOrderId = $order | .lines[0] |= (.salesOrderLineId = $line | .quantity = 500 | .allocatedQuantity = 100)' <<< "$purchase")
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$bulk_purchase" "$base/api/purchases")" = 201
+bulk_purchase_line=$("${http[@]}" --fail "$base/api/purchases/$bulk_purchase_id" |
+  jq -er '.lines[0] | select(.quantity == 500 and .allocatedQuantity == 100).id')
+bulk_receipt=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" --arg line "$bulk_purchase_line" \
+  '{id:$id,lines:[{purchaseLineId:$line,quantity:500}]}')
+bulk_receipt_url="$base/api/purchases/$bulk_purchase_id/receipts"
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$bulk_receipt" "$bulk_receipt_url")" = 201
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$bulk_receipt" "$bulk_receipt_url")" = 200
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" | jq -e '.items[0] | .quantity == 501 and .reserved == 101 and .available == 400'
+"${http[@]}" --fail "$base/api/orders/$bulk_order_id/financial-summary" |
+  jq -e '.purchaseSubtotal == "7025.00" and .receivedPurchaseSubtotal == "7025.00"'
+bulk_delivery=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" --arg line "$bulk_line" \
+  '{id:$id,recipient:"Recepción",lines:[{salesOrderLineId:$line,quantity:100}]}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$bulk_delivery" "$base/api/delivery-orders/$bulk_order_id/deliveries")" = 201
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" | jq -e '.items[0] | .quantity == 401 and .reserved == 1 and .available == 400'
+
+warehouse_purchase_id=$(cat /proc/sys/kernel/random/uuid)
+warehouse_purchase=$(jq -nc --arg id "$warehouse_purchase_id" --arg supplier "$supplier_for_purchase" --arg product "$product_id" \
+  '{id:$id,supplierId:$supplier,lines:[{productId:$product,quantity:25,unitCost:70.25}]}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$warehouse_purchase" "$base/api/purchases")" = 201
+warehouse_line=$("${http[@]}" --fail "$base/api/purchases/$warehouse_purchase_id" |
+  jq -er 'select(.orderNumber == null) | .lines[0] | select(.quantity == 25 and .allocatedQuantity == 0).id')
+warehouse_receipt=$(jq -nc --arg id "$(cat /proc/sys/kernel/random/uuid)" --arg line "$warehouse_line" \
+  '{id:$id,lines:[{purchaseLineId:$line,quantity:25}]}')
+test "$(status -H "X-CSRF-TOKEN: $token" --json "$warehouse_receipt" "$base/api/purchases/$warehouse_purchase_id/receipts")" = 201
+"${http[@]}" --fail "$base/api/inventory?search=EM-01" | jq -e '.items[0] | .quantity == 426 and .reserved == 1 and .available == 425'

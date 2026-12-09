@@ -15,12 +15,11 @@ internal static class OrderFinancialEndpoints
         {
             SalesSubtotal = order.Lines.Sum(line => line.Quantity * line.UnitPrice),
             Purchases = db.SupplierPurchases.Where(purchase => purchase.SalesOrderId == order.Id)
-                .SelectMany(purchase => purchase.Lines).Sum(line => line.Quantity * line.UnitCost),
-            Received = (from receipt in db.PurchaseReceipts
-                        join purchase in db.SupplierPurchases on receipt.PurchaseId equals purchase.Id
-                        where purchase.SalesOrderId == order.Id
-                        from line in receipt.Lines
-                        select line.Quantity * line.PurchaseLine.UnitCost).Sum(),
+                .SelectMany(purchase => purchase.Lines).Sum(line => line.AllocatedQuantity * line.UnitCost),
+            Received = db.SupplierPurchases.Where(purchase => purchase.SalesOrderId == order.Id)
+                .SelectMany(purchase => purchase.Lines)
+                .Sum(line => Math.Min(line.AllocatedQuantity, db.Set<PurchaseReceiptLine>()
+                    .Where(receipt => receipt.PurchaseLineId == line.Id).Sum(receipt => receipt.Quantity)) * line.UnitCost),
             Invoiced = db.OrderInvoices.Where(invoice => invoice.SalesOrderId == order.Id).Sum(invoice => invoice.Total),
             Collected = db.InvoicePayments.Where(payment => payment.Invoice.SalesOrderId == order.Id).Sum(payment => payment.Amount)
         }).SingleOrDefaultAsync(ct);

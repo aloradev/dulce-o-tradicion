@@ -7,12 +7,14 @@ import { ResponsiveTable } from './ResponsiveTable'
 
 type OrderOption = { id: string; number: number; customerName: string; active: boolean }
 type SupplierOption = { id: string; legalName: string; tradeName: string | null; active: boolean }
+type ProductOption = { id: string; sku: string; name: string; active: boolean }
 type Pending = { id: string; sku: string; productName: string; pending: number }
-type PurchaseRow = { id: string; number: number; supplierName: string; orderNumber: number; subtotal: number }
+type PurchaseRow = { id: string; number: number; supplierName: string; orderNumber: number | null; subtotal: number }
 type Purchase = PurchaseRow & {
   supplierReference: string | null
-  lines: { id: string; sku: string; productName: string; quantity: number; unitCost: number; received: number }[]
+  lines: { id: string; sku: string; productName: string; quantity: number; allocatedQuantity: number; unitCost: number; received: number }[]
 }
+type LineDraft = { quantity: string; unitCost: string; allocated?: string }
 type Page = { items: PurchaseRow[]; hasNext: boolean }
 const base = '/api/purchases'
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', currencyDisplay: 'code' })
@@ -24,9 +26,12 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
 }) {
   const [id] = useState(() => crypto.randomUUID())
   const [order, setOrder] = useState<OrderOption>()
+  const [warehouseOnly, setWarehouseOnly] = useState(false)
+  const [addingProduct, setAddingProduct] = useState(false)
+  const [warehouseProducts, setWarehouseProducts] = useState<Pending[]>([])
   const [supplier, setSupplier] = useState<SupplierOption>()
   const [pending, setPending] = useState<Pending[]>()
-  const [draft, setDraft] = useState<Partial<Record<string, { quantity: string; unitCost: string }>>>({})
+  const [draft, setDraft] = useState<Partial<Record<string, LineDraft>>>({})
   const [reference, setReference] = useState('')
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -54,16 +59,21 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
     return () => request.abort()
   }, [orderId, revision, onExpired])
 
-  function setLine(lineId: string, change: Partial<{ quantity: string; unitCost: string }>) {
+  function setLine(lineId: string, change: Partial<LineDraft>) {
     setDraft(previous => ({
       ...previous,
       [lineId]: { ...(previous[lineId] ?? { quantity: '', unitCost: '' }), ...change },
     }))
   }
-  const lines = (pending ?? []).flatMap(line => {
+  const products = warehouseOnly ? warehouseProducts : pending
+  function allocation(line: Pending, entry: LineDraft | undefined) {
+    return warehouseOnly ? 0 : Number(entry?.allocated ?? Math.min(Number(entry?.quantity ?? 0), line.pending))
+  }
+  const lines = (products ?? []).flatMap(line => {
     const entry = draft[line.id]
     return entry && Number(entry.quantity) > 0 ?
-      [{ salesOrderLineId: line.id, quantity: Number(entry.quantity), unitCost: Number(entry.unitCost) }] : []
+      [{ salesOrderLineId: warehouseOnly ? null : line.id, productId: warehouseOnly ? line.id : null,
+        quantity: Number(entry.quantity), allocatedQuantity: allocation(line, entry), unitCost: Number(entry.unitCost) }] : []
   })
   const hasDraft = !!reference || Object.values(draft).some(line => !!(line?.quantity || line?.unitCost))
   useDraftGuard(hasDraft)
@@ -73,7 +83,7 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || loading || unavailable || !order || !supplier || !lines.length || unavailableIds.length) return
+    if (saving || loading || unavailable || (!order && !warehouseOnly) || !supplier || !lines.length || unavailableIds.length) return
     setSaving(true)
     setError('')
     try {
@@ -81,7 +91,7 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
       const response = await fetch(base, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
-        body: JSON.stringify({ id, salesOrderId: order.id, supplierId: supplier.id, supplierReference: reference, lines }),
+        body: JSON.stringify({ id, salesOrderId: order?.id ?? null, supplierId: supplier.id, supplierReference: reference, lines }),
       })
       if (response.status === 401) return await onExpired()
       if (!response.ok && response.headers.get('Content-Type')?.includes('json')) {
@@ -98,36 +108,69 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
   }
 
   return <>
-    <h2 className="catalog-form-title" ref={step} tabIndex={-1}>{!order ? 'Selecciona un pedido de cliente' :
-      !supplier ? 'Selecciona un proveedor' : 'Partidas de la compra'}</h2>
+    <h2 className="catalog-form-title" ref={step} tabIndex={-1}>{!order && !warehouseOnly ? 'Destino de la compra' :
+      !supplier ? 'Selecciona un proveedor' : addingProduct ? 'Selecciona un producto' : 'Partidas de la compra'}</h2>
     {order && <p>Pedido {order.number} · {order.customerName}</p>}
+    {warehouseOnly && <p>Destino · Almacén</p>}
     {supplierName && <p>Proveedor · {supplierName}</p>}
     {error && <p role="alert">{error}</p>}
-    {!order ? <Picker<OrderOption> label="Buscar pedido por folio o cliente" path={base + '/orders'} onExpired={onExpired}
-      describe={item => 'Pedido ' + item.number + ' · ' + item.customerName}
-      onSelect={item => { setOrder(item); focusStep() }}/> : !supplier ?
+    {!order && !warehouseOnly ? <>
+      <button className="catalog-tabs" type="button" onClick={() => { setWarehouseOnly(true); focusStep() }}>Comprar para almacén</button>
+      <Picker<OrderOption> label="Vincular a un pedido por folio o cliente" path={base + '/orders'} onExpired={onExpired}
+        describe={item => 'Pedido ' + item.number + ' · ' + item.customerName}
+        onSelect={item => { setOrder(item); focusStep() }}/>
+    </> : !supplier ?
       <Picker<SupplierOption> label="Buscar proveedor por nombre o RFC" path="/api/suppliers" onExpired={onExpired}
         describe={item => item.tradeName || item.legalName} onSelect={item => { setSupplier(item); focusStep() }}/> :
-      loading ? <p role="status">Consultando cantidades pendientes…</p> : unavailable ? <>
+      addingProduct ? <>
+        <Picker<ProductOption> label="Buscar producto por nombre o SKU" path="/api/catalog/products" onExpired={onExpired}
+          describe={item => item.sku + ' · ' + item.name} onSelect={item => {
+            if (warehouseProducts.some(product => product.id === item.id)) {
+              setError('El producto ya está en la compra.')
+              return
+            }
+            setWarehouseProducts([...warehouseProducts, { id: item.id, sku: item.sku, productName: item.name, pending: 0 }])
+            setError('')
+            setAddingProduct(false)
+            focusStep()
+          }}/>
+        <button className="secondary" type="button" onClick={() => { setAddingProduct(false); setError(''); focusStep() }}>Cancelar búsqueda</button>
+      </> : loading ? <p role="status">Consultando cantidades pendientes…</p> : unavailable ? <>
         <p role="alert">No se pudieron consultar las partidas del pedido.</p>
         <button onClick={() => setRevision(revision + 1)}>Reintentar</button>
-      </> : pending && (pending.length ? <form onSubmit={save}>
+      </> : products && ((products.length || warehouseOnly) ? <form onSubmit={save}>
         <label className="quote-notes">Referencia del proveedor (opcional)
           <input maxLength={160} value={reference} onChange={event => setReference(event.target.value)} disabled={saving}/>
         </label>
-        <p>Captura la cantidad solo en las partidas que vas a comprar.</p>
-        <ul className="customer-list">{pending.map(line => <li key={line.id} className="quote-line">
-          <div><strong>{line.productName}</strong><p>{line.sku} · {line.pending} pendientes</p></div>
-          <label>Cantidad de {line.sku}
-            <input type="number" min={1} max={line.pending} value={draft[line.id]?.quantity ?? ''} disabled={saving}
+        <p>{warehouseOnly ? 'Las unidades recibidas entran al inventario disponible.' :
+          'Puedes comprar más de lo que necesita el pedido. El excedente queda disponible al recibirlo.'}</p>
+        <ul className="customer-list">{products.map(line => <li key={line.id} className="quote-line">
+          <div><strong>{line.productName}</strong><p>{line.sku}{!warehouseOnly && ' · ' + line.pending + ' por asignar'}</p></div>
+          <label>Cantidad comprada
+            <input aria-label={'Cantidad comprada de ' + line.sku} type="number" min={1} max={100000}
+              value={draft[line.id]?.quantity ?? ''} disabled={saving}
               onChange={event => setLine(line.id, { quantity: event.target.value })}/>
           </label>
+          {!warehouseOnly && <label>Asignar al pedido
+            <input aria-label={'Asignar al pedido de ' + line.sku} type="number" min={0}
+              max={Math.min(line.pending, Number(draft[line.id]?.quantity ?? 0))}
+              value={draft[line.id]?.allocated ?? (draft[line.id]?.quantity ? allocation(line, draft[line.id]) : '')}
+              disabled={saving || !draft[line.id]?.quantity} onChange={event => setLine(line.id, { allocated: event.target.value })}/>
+            <span>Para almacén {Math.max(0, Number(draft[line.id]?.quantity ?? 0) - allocation(line, draft[line.id]))} u.</span>
+          </label>}
           <label>Costo unitario de {line.sku} (MXN)
             <input type="number" min="0.01" max="9999999999.99" step="0.01" inputMode="decimal"
               value={draft[line.id]?.unitCost ?? ''} required={Number(draft[line.id]?.quantity) > 0} disabled={saving}
               onChange={event => setLine(line.id, { unitCost: event.target.value })}/>
           </label>
+          {warehouseOnly && <button className="secondary" type="button" disabled={saving} aria-label={'Quitar ' + line.productName}
+            onClick={() => {
+              setWarehouseProducts(previous => previous.filter(product => product.id !== line.id))
+              setDraft(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== line.id)))
+            }}>Quitar</button>}
         </li>)}</ul>
+        {warehouseOnly && <button className="secondary" type="button" disabled={saving || products.length >= 100}
+          onClick={() => { setAddingProduct(true); focusStep() }}>Agregar producto</button>}
         {!!unavailableIds.length && <div role="alert">
           Algunas partidas elegidas ya quedaron cubiertas por otra compra.
           <button type="button" className="secondary" onClick={() => {
@@ -137,9 +180,9 @@ function PurchaseForm({ onExpired, onCreated, onCancel }: {
         <p className="quote-total">Subtotal {money.format(subtotal)}</p>
         <div className="customer-actions catalog-tabs">
           <button disabled={saving || !lines.length || unavailableIds.length > 0}>{saving ? 'Registrando…' : 'Registrar compra'}</button>
-          <button type="button" className="secondary" disabled={saving} onClick={() => {
+          {!warehouseOnly && <button type="button" className="secondary" disabled={saving} onClick={() => {
             setError(''); setRevision(revision + 1)
-          }}>Actualizar partidas</button>
+          }}>Actualizar partidas</button>}
         </div>
       </form> : <p role="status">Este pedido ya tiene todas sus partidas asignadas a compras.</p>)}
     <button className="secondary" disabled={saving} onClick={() => {
@@ -207,7 +250,7 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
       </> : selected && purchase ? <>
         <dl className="account-details purchase-summary">
           <div><dt>Proveedor</dt><dd>{purchase.supplierName}</dd></div>
-          <div><dt>Pedido de cliente</dt><dd>{purchase.orderNumber}</dd></div>
+          <div><dt>Destino</dt><dd>{purchase.orderNumber === null ? 'Almacén' : 'Pedido ' + purchase.orderNumber}</dd></div>
           {purchase.supplierReference && <div><dt>Referencia</dt><dd>{purchase.supplierReference}</dd></div>}
           <div><dt>Subtotal</dt><dd>{money.format(purchase.subtotal)}</dd></div>
         </dl>
@@ -217,6 +260,8 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
           <dl className="purchase-quantities">
             <div><dt>Recibidas</dt><dd>{line.received} de {line.quantity}</dd></div>
             <div><dt>Pendientes</dt><dd>{line.quantity - line.received}</dd></div>
+            <div><dt>Asignadas al pedido</dt><dd>{line.allocatedQuantity}</dd></div>
+            <div><dt>Para almacén</dt><dd>{line.quantity - line.allocatedQuantity}</dd></div>
           </dl>
         </li>)}</ul>
         <PurchaseReceipts purchaseId={purchase.id} lines={purchase.lines} onExpired={onExpired} onRefresh={message => {
@@ -230,7 +275,7 @@ export function Purchases({ initialId, onExpired }: { initialId: string | null; 
           <ResponsiveTable label="Compras a proveedores" rows={rows.items} rowKey={row => row.id}
             columns={[
               { label: 'Compra y proveedor', render: row => <>Compra {row.number} <span className="record-detail">{row.supplierName}</span></> },
-              { label: 'Pedido de cliente', render: row => row.orderNumber },
+              { label: 'Destino', render: row => row.orderNumber === null ? 'Almacén' : 'Pedido ' + row.orderNumber },
               { label: 'Subtotal', kind: 'number', render: row => money.format(row.subtotal) },
               { label: 'Acciones', kind: 'actions', render: row =>
                 <button className="secondary" aria-label={'Ver compra ' + row.number} onClick={() => navigate(row.id)}>Ver compra</button> },

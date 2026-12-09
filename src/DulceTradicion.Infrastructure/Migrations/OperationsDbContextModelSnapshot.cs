@@ -789,7 +789,7 @@ namespace DulceTradicion.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Number"));
 
-                    b.Property<Guid>("SalesOrderId")
+                    b.Property<Guid?>("SalesOrderId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("SupplierId")
@@ -822,13 +822,19 @@ namespace DulceTradicion.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AllocatedQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PurchaseId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("SalesOrderLineId")
+                    b.Property<Guid?>("SalesOrderLineId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("UnitCost")
@@ -837,6 +843,8 @@ namespace DulceTradicion.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ProductId");
+
                     b.HasIndex("SalesOrderLineId");
 
                     b.HasIndex("PurchaseId", "SalesOrderLineId")
@@ -844,6 +852,8 @@ namespace DulceTradicion.Infrastructure.Migrations
 
                     b.ToTable("supplier_purchase_lines", "dulce", t =>
                         {
+                            t.HasCheckConstraint("CK_supplier_purchase_lines_allocation", "\"AllocatedQuantity\" BETWEEN 0 AND \"Quantity\" AND (\"SalesOrderLineId\" IS NOT NULL OR \"AllocatedQuantity\" = 0)");
+
                             t.HasCheckConstraint("CK_supplier_purchase_lines_amount", "\"Quantity\" BETWEEN 1 AND 100000 AND \"UnitCost\" > 0");
                         });
                 });
@@ -1106,8 +1116,7 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.HasOne("DulceTradicion.Infrastructure.SalesOrder", "SalesOrder")
                         .WithMany()
                         .HasForeignKey("SalesOrderId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DulceTradicion.Infrastructure.Supplier", null)
                         .WithMany()
@@ -1120,6 +1129,12 @@ namespace DulceTradicion.Infrastructure.Migrations
 
             modelBuilder.Entity("DulceTradicion.Infrastructure.SupplierPurchaseLine", b =>
                 {
+                    b.HasOne("DulceTradicion.Infrastructure.CatalogProduct", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DulceTradicion.Infrastructure.SupplierPurchase", null)
                         .WithMany("Lines")
                         .HasForeignKey("PurchaseId")
@@ -1129,8 +1144,9 @@ namespace DulceTradicion.Infrastructure.Migrations
                     b.HasOne("DulceTradicion.Infrastructure.SalesOrderLine", "SalesOrderLine")
                         .WithMany()
                         .HasForeignKey("SalesOrderLineId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Product");
 
                     b.Navigation("SalesOrderLine");
                 });

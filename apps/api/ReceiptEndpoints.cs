@@ -25,9 +25,12 @@ internal static class ReceiptEndpoints
             .Select(x => new
             {
                 x.Id, x.Number, x.ReceivedAt, x.Reference,
-                Lines = x.Lines.OrderBy(line => line.PurchaseLine.SalesOrderLine.ProductName).ThenBy(line => line.PurchaseLineId)
+                Lines = x.Lines.OrderBy(line => line.PurchaseLine.SalesOrderLine != null ?
+                    line.PurchaseLine.SalesOrderLine.ProductName : line.PurchaseLine.Product.Name).ThenBy(line => line.PurchaseLineId)
                     .Select(line => new { line.PurchaseLineId, line.Quantity,
-                        line.PurchaseLine.SalesOrderLine.Sku, line.PurchaseLine.SalesOrderLine.ProductName }).ToList()
+                        Sku = line.PurchaseLine.SalesOrderLine != null ? line.PurchaseLine.SalesOrderLine.Sku : line.PurchaseLine.Product.Sku,
+                        ProductName = line.PurchaseLine.SalesOrderLine != null ?
+                            line.PurchaseLine.SalesOrderLine.ProductName : line.PurchaseLine.Product.Name }).ToList()
             }).ToListAsync(ct);
         return Results.Ok(new { items = rows.Take(size), hasNext = rows.Count > size });
     }
@@ -55,7 +58,7 @@ internal static class ReceiptEndpoints
             var ids = quantities.Keys.ToArray();
             var ordered = await db.SupplierPurchases.Where(x => x.Id == purchaseId).SelectMany(x => x.Lines)
                 .Where(x => ids.Contains(x.Id))
-                .Select(x => new { x.Id, x.Quantity, x.SalesOrderLine.ProductId }).ToDictionaryAsync(x => x.Id, ct);
+                .Select(x => new { x.Id, x.Quantity, x.ProductId, x.SalesOrderLineId, x.AllocatedQuantity }).ToDictionaryAsync(x => x.Id, ct);
             if (ordered.Count != ids.Length) return Invalid("Selecciona partidas de esta compra.");
             var received = await ReceivedAsync(db, ids, ct);
             if (lines.Any(x => x.Quantity > ordered[x.PurchaseLineId].Quantity - received.GetValueOrDefault(x.PurchaseLineId)))
@@ -69,6 +72,30 @@ internal static class ReceiptEndpoints
                 ReceiptId = receipt.Id, PurchaseLineId = x.PurchaseLineId,
                 ProductId = ordered[x.PurchaseLineId].ProductId, Quantity = x.Quantity
             }));
+
+            // Recepciones parciales cubren primero la asignación; el resto entra libre a almacén.
+            var assignedLines = ordered.Values.Where(x => x.AllocatedQuantity > 0 && x.SalesOrderLineId.HasValue)
+                .Select(x => x.SalesOrderLineId!.Value).ToArray();
+            if (assignedLines.Length > 0)
+            {
+                var fulfillment = await ReservationEndpoints.WithFulfillment(
+                    db.Set<SalesOrderLine>().Where(x => assignedLines.Contains(x.Id)), db).ToDictionaryAsync(x => x.Id, ct);
+                foreach (var line in lines)
+                {
+                    var item = ordered[line.PurchaseLineId];
+                    if (item.AllocatedQuantity == 0 || item.SalesOrderLineId is not Guid orderLineId) continue;
+                    var orderLine = fulfillment[orderLineId];
+                    var previousReceipt = received.GetValueOrDefault(item.Id);
+                    var assignedReceipt = Math.Min(line.Quantity, Math.Max(0, item.AllocatedQuantity - previousReceipt));
+                    var reserve = Math.Min(assignedReceipt, Math.Max(0, orderLine.Pending - orderLine.Reserved));
+                    if (reserve == 0) continue;
+                    db.StockReservations.Add(new StockReservation
+                    {
+                        Id = Guid.NewGuid(), SalesOrderLineId = orderLineId, RecordedById = actor,
+                        PreviousQuantity = orderLine.Reserved, Quantity = orderLine.Reserved + reserve
+                    });
+                }
+            }
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Results.Created($"/api/purchases/{purchaseId}/receipts", new ReceiptLink(receipt.Id, receipt.Number));
