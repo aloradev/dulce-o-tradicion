@@ -151,9 +151,11 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .order-deliveries input[type="number"] { max-width: 10rem; }
 .invoice-upload { display: grid; gap: .65rem; padding: clamp(.85rem, 3vw, 1.25rem); border: 1px solid var(--line); border-radius: .65rem; background: #fbf6ee; }
 .invoice-upload p { overflow-wrap: anywhere; }
-.invoice-upload .invoice-file-picker { display: inline-grid; place-items: center; min-height: 2.75rem; margin: 0; padding: .55rem 1rem; border: 1px solid var(--control-border); border-radius: .45rem; background: var(--paper); color: var(--deep); cursor: pointer; }
-.invoice-file-picker:focus-within { outline: 3px solid #08707a; outline-offset: 3px; }
-.invoice-file-picker:has(input:disabled) { opacity: .65; cursor: default; }
+.invoice-upload .customer-actions { align-items: end; }
+.invoice-upload .invoice-file-picker { display: grid; min-width: 0; max-width: 28rem; flex: 1 1 16rem; gap: .25rem; margin: 0; }
+.invoice-file-picker input[type="file"] { width: 100%; padding: .25rem; }
+.invoice-file-picker input::file-selector-button { margin-inline-end: .6rem; padding: .4rem .65rem; border: 0; border-radius: .3rem; background: var(--tint); color: var(--primary); font-weight: 650; cursor: pointer; }
+.invoice-file-picker input:disabled { opacity: .65; }
 .invoice-upload > button { justify-self: start; }
 @media (max-width: 520px) {
   .invoice-upload .customer-actions { display: grid; grid-template-columns: minmax(0, 1fr); }

@@ -8,6 +8,7 @@ import { OrderFinancialSummary } from './OrderFinancialSummary'
 import { formatMxn } from './money'
 import { useConfirmDiscard } from './draftGuard'
 import { ResponsiveTable } from './ResponsiveTable'
+import { describeServerFailure } from './apiFailure'
 
 type OrderRow = {
   id: string
@@ -66,7 +67,10 @@ export function SalesOrders({ initialId, onExpired, onReceivable, deliveryOnly =
     setError('')
     fetch(url, { cache: 'no-store', signal: request.signal }).then(async response => {
       if (response.status === 401 && !request.signal.aborted) return await onExpired()
-      if (!response.ok) throw new Error(selectedId ? 'No se pudo abrir el pedido.' : 'No se pudieron consultar los pedidos.')
+      if (!response.ok) {
+        const message = selectedId ? 'No se pudo abrir el pedido.' : 'No se pudieron consultar los pedidos.'
+        throw new Error(response.status >= 500 ? await describeServerFailure(response, message) : message)
+      }
       const data = await response.json()
       if (request.signal.aborted) return
       if (selectedId) setOrder(data as Order)

@@ -52,16 +52,21 @@ function App() {
   const logoutCancel = useRef<HTMLButtonElement>(null)
   const logoutTrigger = useRef<HTMLElement | null>(null)
   const drafts = useRef(new Set<symbol>())
+  const unloadDrafts = useRef(new Set<symbol>())
   const [logoutHasDrafts, setLogoutHasDrafts] = useState(false)
 
-  const registerDraft = useCallback(() => {
+  const registerDraft = useCallback((warnOnUnload: boolean) => {
     const key = Symbol()
     const pending = drafts.current
-    if (!pending.size) window.addEventListener('beforeunload', warnBeforeUnload)
+    const unloadPending = unloadDrafts.current
+    if (warnOnUnload) {
+      if (!unloadPending.size) window.addEventListener('beforeunload', warnBeforeUnload)
+      unloadPending.add(key)
+    }
     pending.add(key)
     return () => {
       pending.delete(key)
-      if (!pending.size) window.removeEventListener('beforeunload', warnBeforeUnload)
+      if (unloadPending.delete(key) && !unloadPending.size) window.removeEventListener('beforeunload', warnBeforeUnload)
     }
   }, [])
   function confirmDiscard() {

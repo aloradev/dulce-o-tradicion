@@ -3,6 +3,7 @@ import { readCsrfToken } from './session'
 import { InvoicePayments } from './InvoicePayments'
 import { useConfirmDiscard, useDraftGuard } from './draftGuard'
 import { formatMxn } from './money'
+import { describeServerFailure } from './apiFailure'
 
 type Invoice = {
   fiscalId: string; issuedAt: string; series: string | null; folio: string | null
@@ -55,7 +56,8 @@ export function OrderInvoices({ orderId, onExpired, onFinancialChange, onReceiva
   const heading = useRef<HTMLHeadingElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const confirmDiscard = useConfirmDiscard()
-  useDraftGuard(!!file)
+  // A file chosen from disk can be selected again. Warn inside the panel without an unload hook.
+  useDraftGuard(!!file, false)
 
   function chooseFile(next?: File) {
     setNotice(undefined)
@@ -95,10 +97,10 @@ export function OrderInvoices({ orderId, onExpired, onFinancialChange, onReceiva
         method: 'POST', headers: { 'Content-Type': 'application/xml', 'X-CSRF-TOKEN': token }, body: bytes,
       }).catch(() => null)
       if (!response || response.status >= 500) {
-        setError({ message: response ?
-          'El servidor no pudo confirmar la vinculación. Consulta las facturas del pedido o reintenta con este XML.' :
-          'La conexión se interrumpió al adjuntar el XML. Consulta las facturas del pedido o reintenta con este archivo.',
-          uncertain: true })
+        const message = response ?
+          await describeServerFailure(response, 'El servidor no pudo confirmar la vinculación.') :
+          'La conexión se interrumpió al adjuntar el XML.'
+        setError({ message: message + ' Consulta las facturas del pedido o reintenta con este XML.', uncertain: true })
         return
       }
       if (response.status === 401) return await onExpired()
@@ -129,8 +131,8 @@ export function OrderInvoices({ orderId, onExpired, onFinancialChange, onReceiva
         <p id="invoice-file-help">Selecciona el XML de la factura emitida en CONTPAQi. Se admite CFDI 4.0 de ingreso en MXN, hasta 1 MB.</p>
         <div className="customer-actions">
           <label className="invoice-file-picker">
-            <span>{file ? 'Cambiar XML' : 'Seleccionar XML'}</span>
-            <input className="sr-only" type="file" accept=".xml,application/xml,text/xml" ref={fileInput} disabled={saving}
+            <span>Archivo XML</span>
+            <input type="file" accept=".xml,application/xml,text/xml" ref={fileInput} disabled={saving}
               aria-describedby="invoice-file-help" onChange={event => chooseFile(event.target.files?.[0])}/>
           </label>
           <button type="submit" disabled={saving || !file}>

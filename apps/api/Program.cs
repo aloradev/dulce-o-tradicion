@@ -1,14 +1,42 @@
 using DulceTradicion.Api;
 using DulceTradicion.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.DataProtection;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment() && builder.Configuration["DevelopmentKeyDirectory"] is { Length: > 0 } keyDirectory)
 {
     builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
 }
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        if (context.ProblemDetails.Status is not >= 500 ||
+            !context.HttpContext.Request.Path.StartsWithSegments("/api/orders"))
+            return;
+
+        context.ProblemDetails.Extensions.TryAdd("traceId",
+            System.Diagnostics.Activity.Current?.Id ?? context.HttpContext.TraceIdentifier);
+        var exception = context.HttpContext.Features.Get<IExceptionHandlerFeature>()?.Error;
+        for (var cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is PostgresException postgres)
+            {
+                if (postgres.SqlState is PostgresErrorCodes.UndefinedTable or PostgresErrorCodes.UndefinedColumn or PostgresErrorCodes.InvalidSchemaName)
+                    context.ProblemDetails.Extensions["code"] = "database_schema";
+                break;
+            }
+            if (cause is NpgsqlException { InnerException: System.Net.Sockets.SocketException or TimeoutException })
+            {
+                context.ProblemDetails.Extensions["code"] = "database_connection";
+                break;
+            }
+        }
+    };
+});
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSessionAccess();
 

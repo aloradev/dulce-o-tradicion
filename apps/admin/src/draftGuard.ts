@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 
-export const DraftGuard = createContext<{ register: () => () => void; confirmDiscard: () => boolean } | null>(null)
+export const DraftGuard = createContext<{ register: (warnOnUnload: boolean) => () => void; confirmDiscard: () => boolean } | null>(null)
 
-export function useDraftGuard(hasChanges: boolean) {
+export function useDraftGuard(hasChanges: boolean, warnOnUnload = true) {
   const register = useContext(DraftGuard)?.register
 
   useEffect(() => {
-    if (hasChanges) return register?.()
-  }, [hasChanges, register])
+    if (hasChanges) return register?.(warnOnUnload)
+  }, [hasChanges, register, warnOnUnload])
 }
 
 export function useConfirmDiscard() {

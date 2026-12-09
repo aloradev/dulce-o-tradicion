@@ -21,9 +21,14 @@ public sealed record CfdiInvoice(Guid FiscalId, string IssuerTaxId, string Recei
             MaxCharactersInDocument = MaxXmlBytes
         });
         var root = XDocument.Load(reader).Root;
-        if (root?.Name != Cfdi + "Comprobante" || Attribute(root, "Version") != "4.0" ||
-            Attribute(root, "TipoDeComprobante") != "I" || Attribute(root, "Moneda") != "MXN")
-            throw new FormatException("Selecciona un CFDI 4.0 de ingreso en pesos mexicanos.");
+        if (root?.Name.LocalName != "Comprobante")
+            throw new FormatException("El XML no contiene un comprobante CFDI. Exporta el XML de la factura desde CONTPAQi.");
+        if (root.Name.Namespace != Cfdi || Attribute(root, "Version") != "4.0")
+            throw new FormatException("El XML debe estar en formato CFDI 4.0. Verifica la versión del comprobante en CONTPAQi.");
+        if (Attribute(root, "TipoDeComprobante") != "I")
+            throw new FormatException("Para vincular una factura, elige el XML de ingreso (tipo I). Los complementos de pago y las notas de crédito son comprobantes distintos.");
+        if (Attribute(root, "Moneda") != "MXN")
+            throw new FormatException("Solo se pueden vincular facturas en pesos mexicanos (MXN). Verifica la moneda en el comprobante de CONTPAQi.");
 
         var stamp = Only(root.Elements(Cfdi + "Complemento").Elements(Stamp + "TimbreFiscalDigital"));
         var issuer = Only(root.Elements(Cfdi + "Emisor"));

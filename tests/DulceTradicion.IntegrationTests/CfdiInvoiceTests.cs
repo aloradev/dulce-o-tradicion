@@ -33,9 +33,19 @@ public class CfdiInvoiceTests
     }
 
     [Theory]
-    [InlineData("http://www.sat.gob.mx/cfd/4", "urn:not-cfdi")]
-    [InlineData("TipoDeComprobante=\"I\"", "TipoDeComprobante=\"P\"")]
-    [InlineData("Moneda=\"MXN\"", "Moneda=\"USD\"")]
+    [InlineData("f:Comprobante", "f:Otro", "no contiene un comprobante CFDI")]
+    [InlineData("http://www.sat.gob.mx/cfd/4", "urn:not-cfdi", "formato CFDI 4.0")]
+    [InlineData("Version=\"4.0\"", "Version=\"3.3\"", "formato CFDI 4.0")]
+    [InlineData("TipoDeComprobante=\"I\" Moneda=\"MXN\"", "TipoDeComprobante=\"P\" Moneda=\"XXX\"", "ingreso (tipo I)")]
+    [InlineData("Moneda=\"MXN\"", "Moneda=\"USD\"", "pesos mexicanos (MXN)")]
+    public void ExplainsWhyAnInvoiceFormatIsUnsupported(string supported, string altered, string expectedMessage)
+    {
+        var xml = Sample.Replace(supported, altered, StringComparison.Ordinal);
+        var exception = Assert.Throws<FormatException>(() => Parse(xml));
+        Assert.Contains(expectedMessage, exception.Message);
+    }
+
+    [Theory]
     [InlineData("XAXX010101000", "INVALIDRFC00")]
     [InlineData("28FB9E15-2992-440E-A41D-600DA6568796", "00000000-0000-0000-0000-000000000000")]
     [InlineData("SelloCFD=\"AAAA\"", "SelloCFD=\"CCCC\"")]
