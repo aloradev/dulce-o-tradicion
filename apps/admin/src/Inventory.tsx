@@ -20,10 +20,14 @@ const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 
 const units = new Intl.NumberFormat('es-MX')
 
 function StockBalance({ stock }: { stock: Stock }) {
-  return <div>
-    <p>Existencias {units.format(stock.quantity)} u. · Reservadas {units.format(stock.reserved)} u.</p>
-    <p>Disponibles {units.format(stock.available)} u.{stock.shortfall > 0 && ' · Faltante ' + units.format(stock.shortfall) + ' u.'}</p>
-  </div>
+  return <dl className="stock-balance" aria-label="Saldos en unidades">
+    <div className="stock-available"><dt>Disponibles</dt><dd>{units.format(stock.available)} u.</dd></div>
+    <div><dt>Existencias</dt><dd>{units.format(stock.quantity)} u.</dd></div>
+    <div><dt>Reservadas</dt><dd>{units.format(stock.reserved)} u.</dd></div>
+    {stock.shortfall > 0 && <div className="stock-shortfall">
+      <dt>Faltante</dt><dd>{units.format(stock.shortfall)} u.</dd>
+    </div>}
+  </dl>
 }
 
 export function Inventory({ onExpired, onPurchase, canCount }: {
@@ -140,8 +144,8 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
       </nav>
     </> : <>
       <p>El saldo incorpora recepciones, entregas y ajustes por conteo físico.</p>
-      <form className="customer-actions catalog-filters" onSubmit={search}>
-        <label className="price-search">Buscar producto por nombre o SKU
+      <form className="stock-search catalog-filters" onSubmit={search}>
+        <label>Buscar producto por nombre o SKU
           <input type="search" name="search" defaultValue={query.search} maxLength={200}/>
         </label>
         <button>Buscar</button>
@@ -204,7 +208,7 @@ export function Inventory({ onExpired, onPurchase, canCount }: {
           </li>)}</ul>}
       </> : !detail && stock && <>
         {!stock.items.length ? <p role="status">No se encontraron productos.</p> :
-          <ul className="customer-list">{stock.items.map(product => <li className="quote-line" key={product.id}>
+          <ul className="customer-list stock-list">{stock.items.map(product => <li key={product.id}>
             <div><strong>{product.name}</strong><p>{product.sku}{!product.active && ' · Inactivo'}</p></div>
             <StockBalance stock={product}/>
             <button className="secondary" aria-label={'Ver movimientos de ' + product.name}

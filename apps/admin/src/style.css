@@ -94,12 +94,38 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .order-queue-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: .7rem; width: 100%; }
 .order-queue-filters input, .order-queue-filters select { margin-top: .25rem; }
 .delivery-queue .delivery-queue-status { font-weight: 650; color: var(--ink-muted); }
+.stock-search { display: grid; grid-template-columns: minmax(0, 26rem) auto; align-items: end; gap: .65rem; }
+.stock-search button { justify-self: start; }
+.stock-search input { margin-top: .3rem; }
+.customer-list.stock-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .65rem;
+  padding: .9rem 0;
+}
+.stock-list .stock-balance { grid-column: 1 / -1; }
+.stock-list button { grid-column: 2; grid-row: 1; }
+.stock-balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .45rem;
+  margin-block: .45rem;
+}
+.stock-balance > div { padding: .45rem .65rem; border-radius: .45rem; background: #f6f0ec; }
+.stock-balance dt { font-size: .8rem; }
+.stock-balance dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.stock-balance .stock-available { color: #235546; background: #e8f3ed; }
+.stock-balance .stock-shortfall { color: #793323; background: #faece7; }
 @media (max-width: 520px) {
   .order-queue-filters { grid-template-columns: minmax(0, 1fr); }
   .order-quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .customer-list.delivery-queue > li { flex-wrap: wrap; }
   .delivery-queue > li > div { flex-basis: 100%; }
   .delivery-queue button { width: 100%; }
+  .stock-search, .customer-list.stock-list li { grid-template-columns: minmax(0, 1fr); }
+  .stock-search button { justify-self: stretch; }
+  .stock-list button { grid-column: auto; grid-row: auto; }
+  .stock-balance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .quote-line label { max-width: 12rem; }
 .quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }
