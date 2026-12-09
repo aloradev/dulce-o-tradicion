@@ -147,7 +147,9 @@ export function Quotes({ onExpired, onOrder }: { onExpired: () => Promise<void>;
   }
 
   return <section className="customer-panel" aria-labelledby="quotes-title">
-    <h1 id="quotes-title" ref={title} tabIndex={-1}>Cotizaciones</h1>
+    <h1 id="quotes-title" ref={title} tabIndex={-1}>
+      {quote ? (quote.number ? 'Cotización ' + quote.number : 'Nueva cotización') : 'Cotizaciones'}
+    </h1>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {choosingCustomer ? <>
@@ -161,13 +163,15 @@ export function Quotes({ onExpired, onOrder }: { onExpired: () => Promise<void>;
         }}/>
       <button className="secondary" onClick={backToList}>Volver a cotizaciones</button>
     </> : quote ? <>
-      <div className="customer-actions catalog-tabs">
-        <h2 className="catalog-form-title">{quote.number ? 'Cotización ' + quote.number : 'Nueva cotización'} · {quote.customerName}</h2>
-        <button className="secondary" disabled={busy} onClick={backToList}>Volver a cotizaciones</button>
+      <div className="customer-actions catalog-tabs quote-header">
+        <div>
+          <p className="catalog-form-title">{quote.customerName}</p>
+          <span className="quote-status" data-confirmed={!!quote.confirmedAt}>{quote.confirmedAt ? 'Confirmada' : 'Borrador'}</span>
+        </div>
+        <button className="secondary quote-action" disabled={busy} onClick={backToList}>Volver a cotizaciones</button>
       </div>
-      <p>{quote.confirmedAt ? 'Confirmada' : 'Borrador'}</p>
       {quote.confirmedAt && (quote.orderId ?
-        <button onClick={() => onOrder(quote.orderId!)}>Ver pedido</button> :
+        <button className="quote-action" onClick={() => onOrder(quote.orderId!)}>Ver pedido</button> :
         creatingOrder ? <form className="customer-form catalog-filters" onSubmit={createOrder}>
           <label>Referencia del cliente (opcional)<input name="customerReference" autoFocus maxLength={160}/></label>
           <div className="customer-actions">
@@ -175,7 +179,7 @@ export function Quotes({ onExpired, onOrder }: { onExpired: () => Promise<void>;
             <button className="secondary" type="button" disabled={busy}
               onClick={() => { setCreatingOrder(false); focusTitle() }}>Cancelar</button>
           </div>
-        </form> : <button onClick={() => setCreatingOrder(true)}>Generar pedido</button>)}
+        </form> : <button className="quote-action" onClick={() => setCreatingOrder(true)}>Generar pedido</button>)}
       {choosingProduct ? <>
         <Picker<PricedProduct> label="Buscar producto por nombre o SKU"
           path={'/api/client-prices?customerId=' + quote.customerId} onExpired={onExpired}
@@ -193,49 +197,50 @@ export function Quotes({ onExpired, onOrder }: { onExpired: () => Promise<void>;
           }}/>
         <button className="secondary" onClick={() => { setChoosingProduct(false); setError(''); focusTitle() }}>Cancelar búsqueda</button>
       </> : <form onSubmit={submit}>
-        <ul className="customer-list">{quote.lines.map(line => <li key={line.productId} className="quote-line">
+        <ul className="customer-list quote-items">{quote.lines.map(line => <li key={line.productId}>
           <div><strong>{line.productName}</strong><p>{line.sku} · {money.format(line.unitPrice)} por unidad</p></div>
           {quote.confirmedAt ? <span>Cantidad {line.quantity}</span> : <label>Cantidad de {line.sku}
             <input type="number" min={1} max={100000} required value={line.quantity || ''} disabled={busy}
               onChange={event => edit({ lines: quote.lines.map(item => item.productId === line.productId ?
                 { ...item, quantity: Number(event.target.value) } : item) })}/>
           </label>}
-          <strong>{money.format(line.unitPrice * line.quantity)}</strong>
+          <div className="quote-amount"><span>Importe</span><strong>{money.format(line.unitPrice * line.quantity)}</strong></div>
           {!quote.confirmedAt && <button type="button" className="secondary" disabled={busy} aria-label={'Quitar ' + line.productName}
             onClick={() => edit({ lines: quote.lines.filter(item => item.productId !== line.productId) })}>Quitar</button>}
         </li>)}</ul>
-        {!quote.confirmedAt && <button type="button" className="secondary" disabled={busy || quote.lines.length >= 100}
+        {!quote.confirmedAt && <button type="button" className="secondary quote-action" disabled={busy || quote.lines.length >= 100}
           onClick={() => { setChoosingProduct(true); setError(''); setConfirming(false); focusTitle() }}>Agregar producto</button>}
         {quote.confirmedAt ? (quote.notes && <p>{quote.notes}</p>) :
           <label className="quote-notes">Notas<textarea rows={3} maxLength={1000} value={quote.notes ?? ''} disabled={busy}
             onChange={event => edit({ notes: event.target.value })}/></label>}
         <p className="quote-total">Subtotal {money.format(quote.lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0))}</p>
-        {!quote.confirmedAt && <div className="customer-actions">
+        {!quote.confirmedAt && <div className="customer-actions quote-actions">
           <button disabled={busy || !quote.lines.length}>{busy ? 'Procesando…' : 'Guardar borrador'}</button>
           {!!quote.id && !dirty && !confirming && <button type="button" className="secondary" disabled={busy}
             onClick={() => setConfirming(true)}>Confirmar cotización</button>}
         </div>}
         {confirming && <>
           <p>Al confirmar, las partidas y sus precios quedan guardados y se cierra la edición.</p>
-          <div className="customer-actions">
+          <div className="customer-actions quote-actions">
             <button type="button" disabled={busy} onClick={() => void persist('confirm')}>Confirmar y cerrar edición</button>
             <button type="button" disabled={busy} className="secondary" onClick={() => setConfirming(false)}>Cancelar confirmación</button>
           </div>
         </>}
       </form>}
     </> : <>
-      <button disabled={busy} onClick={() => { setChoosingCustomer(true); setError(''); focusTitle() }}>Nueva cotización</button>
+      <button className="quote-action" disabled={busy} onClick={() => { setChoosingCustomer(true); setError(''); focusTitle() }}>Nueva cotización</button>
       {loading ? <p role="status">Cargando cotizaciones…</p> : loadError ? <>
         <p role="alert">No se pudo cargar la lista.</p>
         <button onClick={() => setQuery({ ...query })}>Reintentar</button>
       </> : rows && <>
         {rows.items.length === 0 ? <p role="status">Aún no hay cotizaciones.</p> :
-          <ul className="customer-list">{rows.items.map(row => <li key={row.id}>
-            <div><strong>{row.number} · {row.customerName}</strong>
-              <p>{row.confirmedAt ? 'Confirmada' : 'Borrador'} · Subtotal {money.format(row.subtotal)}</p>
+          <ul className="customer-list quote-list">{rows.items.map(row => <li key={row.id}>
+            <div><strong>Cotización {row.number} · {row.customerName}</strong>
+              <div><span className="quote-status" data-confirmed={!!row.confirmedAt}>{row.confirmedAt ? 'Confirmada' : 'Borrador'}</span></div>
             </div>
-            <button className="secondary" disabled={busy} aria-label={'Abrir cotización ' + row.number}
-              onClick={() => void open(row.id)}>Abrir</button>
+            <div className="quote-amount"><span>Subtotal</span><strong>{money.format(row.subtotal)}</strong></div>
+            <button className="secondary quote-action" disabled={busy} aria-label={'Ver cotización ' + row.number}
+              onClick={() => void open(row.id)}>Ver cotización</button>
           </li>)}</ul>}
         {(rows.hasNext || query.page > 1) && <nav className="customer-actions" aria-label="Páginas de cotizaciones">
           <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ page: query.page - 1 })}>Anterior</button>

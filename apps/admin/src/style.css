@@ -126,6 +126,14 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .purchase-quantities > div { padding: .4rem .6rem; border-radius: .4rem; background: #f6f0ec; }
 .purchase-quantities dt { font-size: .8rem; }
 .purchase-quantities dd { font-weight: 650; }
+.quote-status { display: inline-block; margin-top: .25rem; padding: .15rem .5rem; border-radius: .4rem; background: #f6f0ec; color: var(--ink-muted); font-size: .8rem; font-weight: 650; }
+.quote-status[data-confirmed="true"] { background: #e8f3ed; color: #235546; }
+.quote-header > div { min-width: 0; }
+.quote-items li { flex-wrap: wrap; }
+.quote-items li > label { width: min(100%, 12rem); }
+.quote-items label input { margin-top: .25rem; }
+.quote-amount { display: grid; flex: none; font-variant-numeric: tabular-nums; }
+.quote-amount span { color: var(--ink-muted); font-size: .8rem; }
 @media (max-width: 520px) {
   .order-queue-filters { grid-template-columns: minmax(0, 1fr); }
   .order-quick-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -139,6 +147,8 @@ button:not(:disabled):hover { filter: brightness(.94); }
   .purchase-list li, .purchase-lines li, .purchase-receipt-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .purchase-action, .purchase-lines label { width: 100%; }
   .purchase-summary { gap: .75rem 1.25rem; }
+  .quote-list li, .quote-items li, .quote-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .quote-action, .quote-items li > label { width: 100%; }
 }
 .quote-line label { max-width: 12rem; }
 .quote-notes { display: grid; gap: .3rem; margin-block: 1rem; }
