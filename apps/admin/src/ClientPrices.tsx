@@ -35,7 +35,7 @@ export function Picker<T extends { id: string; active: boolean }>({ label, path,
   }, [query, path, onExpired])
 
   return <>
-    <form className="customer-actions" onSubmit={event => {
+    <form className="customer-actions picker-search" onSubmit={event => {
       event.preventDefault()
       setQuery({ search: String(new FormData(event.currentTarget).get('search')).trim(), page: 1 })
     }}>
@@ -47,7 +47,7 @@ export function Picker<T extends { id: string; active: boolean }>({ label, path,
       <button onClick={() => setQuery({ ...query })}>Reintentar</button>
     </> : result && <>
       {result.items.length === 0 ? <p role="status">No se encontraron coincidencias.</p> :
-        <ul className="customer-list">{result.items.map(item => <li key={item.id}>
+        <ul className="customer-list picker-results">{result.items.map(item => <li key={item.id}>
           <strong>{describe(item)}{item.active ? '' : ' · Inactivo'}</strong>
           <button className="secondary" disabled={!item.active} aria-label={'Seleccionar ' + describe(item)}
             onClick={() => onSelect(item)}>Seleccionar</button>
@@ -63,7 +63,8 @@ export function Picker<T extends { id: string; active: boolean }>({ label, path,
 
 export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) {
   const [customer, setCustomer] = useState<CustomerOption | null>(null)
-  const [query, setQuery] = useState({ page: 1 })
+  const [query, setQuery] = useState({ page: 1, search: '' })
+  const [searchText, setSearchText] = useState('')
   const [prices, setPrices] = useState<Page<Price>>()
   const [selecting, setSelecting] = useState(false)
   const [editor, setEditor] = useState<{ id: string; title: string; price?: Price }>()
@@ -80,7 +81,7 @@ export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) 
     const request = new AbortController()
     setLoading(true)
     setLoadError(false)
-    const params = new URLSearchParams({ customerId, page: String(query.page) })
+    const params = new URLSearchParams({ customerId, page: String(query.page), search: query.search })
     fetch(endpoint + '?' + params, { cache: 'no-store', signal: request.signal }).then(async response => {
       if (response.status === 401 && !request.signal.aborted) return await onExpired()
       if (!response.ok) throw new Error()
@@ -134,11 +135,12 @@ export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) 
       onSelect={item => {
         setCustomer(item)
         setPrices(undefined)
-        setQuery({ page: 1 })
+        setQuery({ page: 1, search: '' })
+        setSearchText('')
         requestAnimationFrame(() => heading.current?.focus())
       }}/> : <>
-      <div className="customer-actions catalog-tabs">
-        <h2>{customer.tradeName || customer.legalName}</h2>
+      <div className="customer-actions catalog-tabs mobile-stack">
+        <h2 className="catalog-form-title">{customer.tradeName || customer.legalName}</h2>
         <button className="secondary" disabled={saving} onClick={() => { setCustomer(null); closeEditor(); setNotice('') }}>Cambiar cliente</button>
       </div>
       {editor ? <form className="customer-form" onSubmit={save}>
@@ -146,37 +148,60 @@ export function ClientPrices({ onExpired }: { onExpired: () => Promise<void> }) 
         <label>Precio unitario (MXN)<input autoFocus name="unitPrice" type="number" inputMode="decimal" min="0.01"
           max="9999999999.99" step="0.01" required defaultValue={editor.price?.unitPrice}/></label>
         {error && <p role="alert">{error}</p>}
-        <div className="customer-actions">
+        <div className="customer-actions mobile-stack">
           <button disabled={saving}>{saving ? 'Guardando…' : 'Guardar precio'}</button>
           <button className="secondary" type="button" disabled={saving} onClick={closeEditor}>Cancelar</button>
         </div>
       </form> : selecting ? <>
+        <h3>Selecciona un producto</h3>
         <Picker<ProductOption> label="Buscar producto por nombre o SKU" path="/api/catalog/products"
           describe={item => item.sku + ' · ' + item.name} onExpired={onExpired}
           onSelect={item => { setSelecting(false); setEditor({ id: item.id, title: item.name }) }}/>
         <button className="secondary" onClick={closeEditor}>Cancelar</button>
-      </> : loading || (!prices && !loadError) ? <p role="status">Cargando precios…</p> : loadError ? <>
-        <p role="alert">No se pudieron consultar los precios.</p>
-        <button onClick={() => setQuery({ ...query })}>Reintentar</button>
-      </> : prices && <>
+      </> : <>
         <button onClick={() => {
           setNotice('')
           setSelecting(true)
           requestAnimationFrame(() => heading.current?.focus())
-        }}>Asignar precio</button>
-        {prices.items.length === 0 ? <p role="status">Este cliente aún no tiene precios asignados.</p> :
-          <ul className="customer-list">{prices.items.map(price => <li key={price.productId}>
-            <div><strong>{price.productName}</strong>
-              <p>{price.sku} · {money.format(price.unitPrice)} MXN{price.active ? '' : ' · Inactivo'}</p>
-            </div>
-            <button className="secondary" disabled={!price.active} aria-label={'Editar precio de ' + price.productName}
-              onClick={() => { setNotice(''); setEditor({ id: price.productId, title: price.productName, price }) }}>Editar</button>
-          </li>)}</ul>}
-        {(prices.hasNext || query.page > 1) && <nav className="customer-actions" aria-label="Páginas de precios">
-          <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ page: query.page - 1 })}>Anterior</button>
-          <span aria-live="polite">Página {query.page}</span>
-          <button className="secondary" disabled={!prices.hasNext} onClick={() => setQuery({ page: query.page + 1 })}>Siguiente</button>
-        </nav>}
+        }} className="mobile-full">Asignar precio</button>
+        <form className="customer-actions picker-search catalog-filters" onSubmit={event => {
+          event.preventDefault()
+          const search = searchText.trim()
+          setSearchText(search)
+          setQuery({ page: 1, search })
+        }}>
+          <label className="price-search">Buscar precios asignados por nombre o SKU
+            <input type="search" name="search" maxLength={200} value={searchText} onChange={event => setSearchText(event.target.value)}/>
+          </label>
+          <button>Buscar</button>
+          {query.search && <button type="button" className="secondary" onClick={event => {
+            event.currentTarget.form?.querySelector('input')?.focus()
+            setSearchText('')
+            setQuery({ page: 1, search: '' })
+          }}>Limpiar búsqueda</button>}
+        </form>
+        {query.search && <p>Búsqueda aplicada <strong>{query.search}</strong></p>}
+        {loading || (!prices && !loadError) ? <p role="status">Cargando precios…</p> : loadError ? <>
+          <p role="alert">No se pudieron consultar los precios.</p>
+          <button onClick={() => setQuery({ ...query })}>Reintentar</button>
+        </> : prices && <>
+          {prices.items.length === 0 ? <p role="status">{query.search ? 'No hay precios que coincidan con la búsqueda.' :
+            'Este cliente aún no tiene precios asignados.'}</p> :
+            <ul className="customer-list picker-results">{prices.items.map(price => <li key={price.productId}>
+              <div><strong>{price.productName}</strong>
+                <p>SKU {price.sku}</p>
+                {!price.active && <span className="directory-status">Inactivo</span>}
+              </div>
+              <div className="quote-amount"><span>Precio unitario</span><strong>{money.format(price.unitPrice)} MXN</strong></div>
+              <button className="secondary" disabled={!price.active} aria-label={'Editar precio de ' + price.productName}
+                onClick={() => { setNotice(''); setEditor({ id: price.productId, title: price.productName, price }) }}>Editar</button>
+            </li>)}</ul>}
+          {(prices.hasNext || query.page > 1) && <nav className="customer-actions" aria-label="Páginas de precios">
+            <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>
+            <span aria-live="polite">Página {query.page}</span>
+            <button className="secondary" disabled={!prices.hasNext} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Siguiente</button>
+          </nav>}
+        </>}
       </>}
     </>}
   </section>

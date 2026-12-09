@@ -110,9 +110,9 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
       select(id)
       setNotice('Pedido registrado.')
     }}/> : <>
-    {selectedId ? <button className="secondary" onClick={() => select(null)}>Volver a pedidos</button> :
+    {selectedId ? <button className="secondary mobile-full" onClick={() => select(null)}>{deliveryOnly ? 'Volver a entregas' : 'Volver a pedidos'}</button> :
       <div className="customer-actions catalog-tabs">
-        <form className={deliveryOnly ? 'order-queue-filters' : 'customer-actions'} onSubmit={search}>
+        <form className={deliveryOnly ? 'order-queue-filters' : 'customer-actions picker-search'} onSubmit={search}>
           <label className="price-search">Buscar por folio, cliente o referencia
             <input type="search" name="search" defaultValue={query.search} maxLength={160}/>
           </label>
@@ -125,7 +125,7 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
           </label>}
           <button>{deliveryOnly ? 'Aplicar filtros' : 'Buscar'}</button>
         </form>
-        {!deliveryOnly && <button onClick={() => {
+        {!deliveryOnly && <button className="mobile-full" onClick={() => {
           setCreating(true)
           requestAnimationFrame(() => heading.current?.focus())
         }}>Nuevo pedido</button>}
@@ -186,16 +186,14 @@ export function SalesOrders({ initialId, onExpired, deliveryOnly = false }: {
     </> : rows && <>
       {rows.items.length === 0 ? <p role="status">{deliveryOnly ? 'No hay pedidos con estos filtros.' : query.search ? 'No se encontraron pedidos.' :
         'Aún no hay pedidos.'}</p> :
-        <ul className={deliveryOnly ? 'customer-list delivery-queue' : 'customer-list'}>{rows.items.map(row => <li key={row.id}>
-          <div><strong>{row.number} · {row.customerName}</strong>
-            <p>{date.format(new Date(row.createdAt))}{row.subtotal !== undefined && ' · ' + money.format(row.subtotal)}
-              {row.customerReference && ' · ' + row.customerReference}</p>
+        <ul className={deliveryOnly ? 'customer-list delivery-queue' : 'customer-list picker-results'}>{rows.items.map(row => <li key={row.id}>
+          <div><strong>Pedido {row.number} · {row.customerName}</strong>
+            <p>{date.format(new Date(row.createdAt))}{row.customerReference && ' · ' + row.customerReference}</p>
             {row.pending !== undefined && <p className="delivery-queue-status">{row.pending === 0 ? 'Entregado' :
               units.format(row.pending) + (row.pending === 1 ? ' unidad pendiente' : ' unidades pendientes')}</p>}
           </div>
-          <button className="secondary" aria-label={(deliveryOnly ? 'Ver pedido ' : 'Abrir pedido ') + row.number} onClick={() => select(row.id)}>
-            {deliveryOnly ? 'Ver pedido' : 'Abrir'}
-          </button>
+          {row.subtotal !== undefined && <div className="quote-amount"><span>Subtotal</span><strong>{money.format(row.subtotal)}</strong></div>}
+          <button className="secondary" aria-label={'Ver pedido ' + row.number} onClick={() => select(row.id)}>Ver pedido</button>
         </li>)}</ul>}
       {(rows.hasNext || query.page > 1) && <nav className="customer-actions" aria-label="Páginas de pedidos">
         <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>

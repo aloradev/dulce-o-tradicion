@@ -36,6 +36,7 @@ export function StaffAccess() {
   const [error, setError] = useState('')
   const newAccountButton = useRef<HTMLButtonElement>(null)
   const [created, setCreated] = useState(false)
+  const [revision, setRevision] = useState(0)
 
   function closeForm() {
     setAdding(false)
@@ -52,10 +53,10 @@ export function StaffAccess() {
         if (!controller.signal.aborted) setAccounts(staff)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError('No se pudieron consultar las cuentas. Vuelve a abrir Accesos.')
+        if (!controller.signal.aborted) setError('No se pudieron consultar las cuentas.')
       })
     return () => controller.abort()
-  }, [])
+  }, [revision])
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -80,8 +81,12 @@ export function StaffAccess() {
     {created && <p role="status">Cuenta creada.</p>}
     {error && <p role="alert">{error}</p>}
     {!accounts && !error && <p role="status">Cargando cuentas…</p>}
+    {!accounts && error && <button className="mobile-full" onClick={() => {
+      setError('')
+      setRevision(previous => previous + 1)
+    }}>Reintentar consulta</button>}
     {accounts && (adding ? <form className="customer-form" onSubmit={create}>
-      <h3>Nueva cuenta</h3>
+      <h2 className="catalog-form-title">Nueva cuenta</h2>
       <label>Usuario<input name="userName" autoFocus autoComplete="off" required maxLength={256}/></label>
       <label>Rol<select className="role-select" name="role" defaultValue="" required>
         <option value="" disabled>Selecciona un rol</option>
@@ -89,15 +94,15 @@ export function StaffAccess() {
       </select></label>
       <label>Contraseña inicial<input name="password" type="password" autoComplete="new-password" aria-describedby="initial-password-rules" required minLength={12} maxLength={1024}/></label>
       <p id="initial-password-rules">Usa al menos 12 caracteres, con mayúsculas, minúsculas, un número y un símbolo.</p>
-      <div className="customer-actions">
-        <button disabled={busy}>Crear cuenta</button>
+      <div className="customer-actions mobile-stack">
+        <button disabled={busy}>{busy ? 'Creando…' : 'Crear cuenta'}</button>
         <button type="button" className="secondary" disabled={busy} onClick={closeForm}>Cancelar</button>
       </div>
     </form> : <>
-      <button ref={newAccountButton} onClick={() => { setAdding(true); setCreated(false) }}>Nueva cuenta</button>
-      <ul className="customer-list">{accounts.map(account => <li key={account.id}>
-        <strong>{account.userName}</strong><span>{roleNames[account.role] ?? account.role}</span>
-      </li>)}</ul>
+      <button className="mobile-full" ref={newAccountButton} onClick={() => { setAdding(true); setCreated(false) }}>Nueva cuenta</button>
+      {accounts.length ? <ul className="customer-list staff-list">{accounts.map(account => <li key={account.id}>
+        <strong>{account.userName}</strong><span className="directory-status">{roleNames[account.role] ?? account.role}</span>
+      </li>)}</ul> : <p role="status">Aún no hay cuentas registradas.</p>}
     </>)}
   </section>
 }
@@ -137,16 +142,16 @@ export function ChangePassword() {
 
   return <section className="password-settings" aria-label="Contraseña de la cuenta">
     {saved && <p role="status">Contraseña actualizada.</p>}
-    {open ? <form className="customer-form" onSubmit={save}>
+    {open ? <form className="customer-form password-form" onSubmit={save}>
       <label>Contraseña actual<input name="currentPassword" autoFocus type="password" autoComplete="current-password" required maxLength={1024}/></label>
       <label>Nueva contraseña<input name="newPassword" type="password" autoComplete="new-password" aria-describedby="new-password-rules" required minLength={12} maxLength={1024}/></label>
       <p id="new-password-rules">Usa al menos 12 caracteres, con mayúsculas, minúsculas, un número y un símbolo.</p>
       <label>Confirma la nueva contraseña<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={12} maxLength={1024}/></label>
       {error && <p role="alert">{error}</p>}
-      <div className="customer-actions">
-        <button disabled={busy}>Guardar contraseña</button>
+      <div className="customer-actions mobile-stack">
+        <button disabled={busy}>{busy ? 'Guardando…' : 'Guardar contraseña'}</button>
         <button type="button" className="secondary" disabled={busy} onClick={closeForm}>Cancelar</button>
       </div>
-    </form> : <button ref={changeButton} type="button" className="secondary" onClick={() => { setOpen(true); setSaved(false) }}>Cambiar contraseña</button>}
+    </form> : <button ref={changeButton} type="button" className="secondary mobile-full" onClick={() => { setOpen(true); setSaved(false) }}>Cambiar contraseña</button>}
   </section>
 }

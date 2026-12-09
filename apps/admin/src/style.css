@@ -175,7 +175,15 @@ button:not(:disabled):hover { filter: brightness(.94); }
 .account-details { display: flex; flex-wrap: wrap; gap: 1.25rem 2.5rem; margin: 1rem 0; }
 .account-details dt { color: var(--ink-muted); }
 .account-details dd { margin: .2rem 0 0; }
+.account-profile { padding: .8rem; border: 1px solid var(--line); border-radius: .55rem; background: #fbf6ee; }
 .password-settings { margin-top: 1.35rem; }
+.password-form { max-width: 28rem; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 520px) {
+  .mobile-stack, .picker-search, .picker-results li, .staff-list li { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .mobile-full, .picker-search { width: 100%; }
+  .staff-list li { gap: .25rem; }
+  .staff-list .directory-status { justify-self: start; }
+}
 .dashboard-section + .dashboard-section { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: .6rem; margin-block: .75rem; }
 .dashboard-current { grid-template-columns: repeat(2, minmax(0, 1fr)); }

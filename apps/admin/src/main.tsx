@@ -224,7 +224,7 @@ function App() {
           }}/>}
           {activeSection === 'account' && <section className="customer-panel" aria-labelledby="account-title">
             <h1 id="account-title" tabIndex={-1}>Mi cuenta</h1>
-            <dl className="account-details">
+            <dl className="account-details account-profile">
               <div><dt>Usuario</dt><dd>{session.name}</dd></div>
               <div><dt>Rol</dt><dd>{role}</dd></div>
             </dl>
