@@ -30,6 +30,7 @@ export function BusinessDirectory({ kind, onExpired }: {
   const plural = isSupplier ? 'proveedores' : 'clientes'
   const endpoint = '/api/' + kind
   const [query, setQuery] = useState({ search: '', page: 1 })
+  const [searchText, setSearchText] = useState('')
   const [result, setResult] = useState<DirectoryPage>()
   const [editor, setEditor] = useState<DirectoryEntry | null>(null)
   const [loading, setLoading] = useState(true)
@@ -38,6 +39,7 @@ export function BusinessDirectory({ kind, onExpired }: {
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
 
   function closeEditor() {
     setEditor(null)
@@ -116,11 +118,12 @@ export function BusinessDirectory({ kind, onExpired }: {
   }
 
   return <section className="customer-panel" aria-labelledby="directory-title">
-    <h1 id="directory-title" ref={heading} tabIndex={-1}>{title}</h1>
+    <h1 id="directory-title" ref={heading} tabIndex={-1}>
+      {editor ? (editor.id ? 'Editar ' : 'Nuevo ') + singular : title}
+    </h1>
     {notice && <p role="status">{notice}</p>}
     {actionError && <p role="alert">{actionError}</p>}
-    {editor ? <form className="customer-form" onSubmit={save} key={editor.id}>
-      <h3>{editor.id ? 'Editar' : 'Nuevo'} {singular}</h3>
+    {editor ? <form className="customer-form directory-editor" onSubmit={save} key={editor.id}>
       <label>{isSupplier ? 'Nombre o razón social' : 'Razón social'} (obligatoria)
         <input name="legalName" defaultValue={editor.legalName} autoFocus required maxLength={200}/>
       </label>
@@ -130,38 +133,51 @@ export function BusinessDirectory({ kind, onExpired }: {
       <label>Contacto<input name="contact" defaultValue={editor.contact ?? ''} maxLength={200}/></label>
       <label>Dirección<input name="address" defaultValue={editor.address ?? ''} maxLength={400}/></label>
       <label className="checkbox"><input name="active" type="checkbox" defaultChecked={editor.active}/> Activo</label>
-      <div className="customer-actions">
+      <div className="customer-actions directory-actions">
         <button disabled={busy}>{busy ? 'Guardando…' : 'Guardar ' + singular}</button>
         <button type="button" className="secondary" disabled={busy} onClick={closeEditor}>Cancelar</button>
       </div>
     </form> : <>
-      <div className="customer-actions">
-        <form onSubmit={event => {
+      <div className="customer-actions directory-actions">
+        <form className="directory-search" onSubmit={event => {
           event.preventDefault()
-          setQuery({ search: String(new FormData(event.currentTarget).get('search')).trim(), page: 1 })
+          const search = searchText.trim()
+          setSearchText(search)
+          setQuery({ search, page: 1 })
         }}>
-          <label htmlFor="customer-search">Buscar por nombre o RFC</label>
-          <div className="customer-actions">
-            <input id="customer-search" name="search" type="search" defaultValue={query.search} maxLength={200}/>
-            <button>Buscar</button>
-          </div>
+          <label htmlFor="directory-search">Buscar por nombre o RFC</label>
+          <input id="directory-search" ref={searchInput} name="search" type="search" value={searchText}
+            onChange={event => setSearchText(event.target.value)} maxLength={200}/>
+          <button>Buscar</button>
         </form>
         <button disabled={busy} onClick={() => { setEditor(emptyEntry); setNotice(''); setActionError('') }}>Nuevo {singular}</button>
       </div>
+      {query.search && <div className="customer-actions directory-filter">
+        <p>Búsqueda aplicada <strong>{query.search}</strong></p>
+        <button className="secondary" onClick={() => {
+          setSearchText('')
+          setQuery({ search: '', page: 1 })
+          searchInput.current?.focus()
+        }}>Limpiar búsqueda</button>
+      </div>}
       {loading ? <p role="status">Cargando {plural}…</p> : listError ? <>
         <p role="alert">{listError}</p>
         <button onClick={() => setQuery({ ...query })}>Reintentar</button>
       </> : result && <>
-        {result.items.length === 0 ? <p role="status">No se encontraron {plural}.</p> :
-          <ul className="customer-list">{result.items.map(item => <li key={item.id}>
+        {result.items.length === 0 ? <p role="status">
+          {query.search ? 'No hay coincidencias para esta búsqueda.' : 'Aún no hay ' + plural + ' registrados.'}
+        </p> :
+          <ul className="customer-list directory-list">{result.items.map(item => <li key={item.id}>
             <div><strong>{item.tradeName || item.legalName}</strong>
-              <p>{item.tradeName ? item.legalName + ' · ' : ''}{item.taxId ? item.taxId + ' · ' : ''}{item.active ? 'Activo' : 'Inactivo'}</p>
+              {item.tradeName && item.tradeName !== item.legalName && <p>{item.legalName}</p>}
+              {item.taxId && <p>RFC {item.taxId}</p>}
+              <span className="directory-status" data-active={item.active}>{item.active ? 'Activo' : 'Inactivo'}</span>
             </div>
             <button className="secondary" disabled={busy} onClick={() => void open(item.id)} aria-label={'Editar ' + (item.tradeName || item.legalName)}>Editar</button>
           </li>)}</ul>}
         {(query.page > 1 || result.hasNext) && <nav className="customer-actions" aria-label="Paginación">
           <button className="secondary" disabled={query.page === 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Anterior</button>
-          <span>Página {query.page}</span>
+          <span aria-live="polite">Página {query.page}</span>
           <button className="secondary" disabled={!result.hasNext} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Siguiente</button>
         </nav>}
       </>}
